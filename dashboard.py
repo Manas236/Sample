@@ -633,7 +633,7 @@ REGISTER_STYLES = """
   }
   .reg-sub-line { display: block; font-size: .76rem; color: var(--muted); }
 
-  /* A reference code must never break mid-code — `AB/BOQ/26-27/` on one line
+  /* A reference code must never break mid-code — `HG/BOQ/26-27/` on one line
      and `0001` on the next makes the row taller and reads as broken. */
   .reg-ref { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
