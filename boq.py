@@ -67,6 +67,7 @@ module imports THIS one and renders `/boq/create` prefilled through
 """
 
 import json
+import os
 import re
 import uuid
 from datetime import date as _date
@@ -2918,6 +2919,15 @@ def _spec_catalog_json() -> str:
     })
 
 
+def _sample_boq_hidden() -> bool:
+    """
+    `HIDE_SAMPLE_BOQ=1` (a box's .env) hides the "Use demo data" button on
+    /boq/create and makes `?demo=1` a no-op. The sample schedule is a generic
+    fit-out, which a branded demo may not want on screen. Unset: unchanged.
+    """
+    return os.environ.get("HIDE_SAMPLE_BOQ", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def _demo_form_payload() -> tuple:
     """
     The sample schedule — `demo_seed.py`'s "Office Fit-out, Tower B" — shaped
@@ -5455,7 +5465,7 @@ def create_boq(imported: dict = None):
     # be reviewed. It fills the EDITOR, not the database: the user still has to
     # press Create, and can change anything first.
     prefill = {}
-    if request.method == "GET" and request.args.get("demo"):
+    if request.method == "GET" and request.args.get("demo") and not _sample_boq_hidden():
         boot, prefill = _demo_form_payload()
 
     # ?revise=<id> opens the form as the NEXT revision of an existing BOQ: its
@@ -5601,7 +5611,7 @@ def create_boq(imported: dict = None):
     # nothing is saved yet — otherwise the obvious reading of a form that just
     # filled itself with a whole schedule is that a BOQ now exists.
     demo_banner = ""
-    if request.method == "GET" and request.args.get("demo"):
+    if request.method == "GET" and request.args.get("demo") and not _sample_boq_hidden():
         n_lines = len(boot.get("lines", []))
         n_secs  = len(boot.get("sections", []))
         demo_banner = (
@@ -5612,6 +5622,12 @@ def create_boq(imported: dict = None):
             '<b>Nothing has been saved.</b> Edit anything you like, then press '
             'Create BOQ &mdash; or just leave the page.'
             '</div>')
+
+    # The "Use demo data" button, unless this box hides the sample schedule.
+    demo_link = ("" if _sample_boq_hidden() else
+                 f'<a href="{url_for("boq.create_boq", demo=1)}" class="btn btn-ghost">\n'
+                 '        &#128203;&nbsp;Use demo data\n'
+                 '      </a>')
 
     js = (_BOQ_JS
           .replace("<script>", "<script>\n" + guide_js, 1)
@@ -5639,9 +5655,7 @@ def create_boq(imported: dict = None):
       <a href="{url_for('boqimport.upload')}" class="btn btn-ghost">
         &#128229;&nbsp;Import from Excel
       </a>
-      <a href="{url_for('boq.create_boq', demo=1)}" class="btn btn-ghost">
-        &#128203;&nbsp;Use demo data
-      </a>
+      {demo_link}
     </div>
   </div>
   {blockers_html}

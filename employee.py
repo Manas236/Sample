@@ -852,8 +852,7 @@ def list_employees():
       {rupees(daily)} a day in wages{
         f" across the {total_active - unconfirmed} whose rate is confirmed"
         if unconfirmed else ""}.
-      Wages here are <b>daily</b> &mdash; the register held a monthly salary
-      until 30 August 2026 and that was our error, not the client's.
+      Wages here are <b>daily</b>.
       This register records <b>details and the day rate only</b>; attendance,
       overtime and site-wise labour cost live on
       <a href="{url_for('attendance.list_attendance')}">Attendance</a>.</div>

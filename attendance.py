@@ -1384,8 +1384,7 @@ def _form(data: dict, error: str, action: str, submit_label: str,
             <option value="absent"{' selected' if status == ABSENT else ''}>Absent</option>
           </select>
           <small class="field-hint">A present day earns the employee's
-            <b>day rate</b>; an absent day earns none. That is CC-2's
-            <i>&ldquo;salary as 0 or 1 based on attendance&rdquo;</i>.</small>
+            <b>day rate</b>; an absent day earns none.</small>
         </div>
         <div class="form-group">
           <label for="ot_hours">Overtime hours</label>

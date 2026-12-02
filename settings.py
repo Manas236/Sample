@@ -439,7 +439,9 @@ def dc_ref_of(series: dict) -> str:
     challan book runs, and the reason the prefix defaults to blank.
     Prefix set   -> `PREFIX/0054`, the padded shape every other series uses.
     """
-    prefix = str(series.get("prefix") or "").strip()
+    # A trailing `/` on a stored prefix ("HG/DC/") would print `HG/DC//0001`:
+    # the separator below is this function's, so any the prefix carries goes.
+    prefix = str(series.get("prefix") or "").strip().rstrip("/").strip()
     n = int(series.get("next_no") or 1)
     return f"{prefix}/{n:04d}" if prefix else str(n)
 
@@ -464,7 +466,8 @@ def save_dc_series(prefix: str, next_no) -> None:
 
 def _validate_dc_series(form) -> tuple:
     """Returns (data, error), and **always returns data**."""
-    data = {"prefix":  (form.get("dc_prefix") or "").strip(),
+    # Trailing `/` dropped: `dc_ref_of()` supplies the separator itself.
+    data = {"prefix":  (form.get("dc_prefix") or "").strip().rstrip("/").strip(),
             "next_no": (form.get("dc_next_no") or "").strip()}
     if data["prefix"] and len(data["prefix"]) > 32:
         return data, "Delivery challan prefix: keep it under 32 characters."
@@ -1306,15 +1309,6 @@ def edit_settings():
             computes what is set here. Nothing already recorded is rewritten
             &mdash; changing it changes what the attendance pages show from now
             on.
-          </p>
-          <p class="fld-hint" style="margin:-.5rem 0 1rem;">
-            ⚠ <b>&ldquo;Working days a month&rdquo; used to sit beside this box
-            and is gone (30 August 2026).</b> It divided a monthly salary into a
-            daily wage. Wages here are <b>daily</b> &mdash; the employee master
-            carries a <b>day rate</b> &mdash; so there is nothing left to
-            divide. Every employee record that existed before that date is
-            marked as needing its rate re-entered, and no wage is computed from
-            one until it is.
           </p>
           <div class="fg2">
             <div class="form-group">

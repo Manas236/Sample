@@ -397,8 +397,11 @@ PAGES = {
     # was fd7d40f31d63a52e / 66359 before the white-label re-baseline (October 2026)
     # was a3e368d5049fc080 / 49045 before the white-label re-baseline (October 2026)
     # was b2190c2241795900 / 51188 before the Product Inquiry rename (27 Nov 2026)
-    ("employees",       "/employee/"):                 ("5bad6ce3e36ad65b", 51180,
-        {"head": "8453b6f6704eafcb", "shell": "8a27214eeb51b76a", "chrome": "34c6eaefcf20360e", "main": "57d7037c60fdeb48"}),
+    # ⚠ re-baselined 2 December 2026 — `main` ONLY: the "held a monthly salary
+    #   until 30 August 2026 …" sentence was removed from the register note.
+    #   Was 5bad6ce3e36ad65b / 51180 (main 57d7037c60fdeb48).
+    ("employees",       "/employee/"):                 ("347e2a51c0e65ecc", 51069,
+        {"head": "8453b6f6704eafcb", "shell": "8a27214eeb51b76a", "chrome": "34c6eaefcf20360e", "main": "1d1cd6680fd6fee1"}),
     # was 772b3d71abb8f8ee / 72731 before the white-label re-baseline (October 2026)
     # was 4d0c86dacdebbcbe / 55416 before the white-label re-baseline (October 2026)
     # was b6bf117f7a7caf75 / 57559 before the Product Inquiry rename (27 Nov 2026)
@@ -443,8 +446,10 @@ PAGES = {
     # was 6dc5c9c79a1632f1 / 68394 before the white-label re-baseline (October 2026)
     # was 75c66f3ae4969cec / 70537 before the Product Inquiry rename (27 Nov 2026)
     # was e51b1ed47d15b2a2 / 70538 before the Client Branding section (4 Dec 2026, main only)
-    ("settings",        "/settings/"):                 ("285b8635e7a95eb9", 70985,
-        {"head": "66b2e7a06db7605d", "shell": "8a27214eeb51b76a", "chrome": "e1753827ab127faf", "main": "51bbaa9d98b744c2"}),
+    # was 285b8635e7a95eb9 / 70985 (main 51bbaa9d98b744c2) before box-only fd18c80 removed the
+    #   wage-history hint on top of Client Branding (4 Dec 2026, main only)
+    ("settings",        "/settings/"):                 ("bd7f9a83c6de2b8f", 70410,
+        {"head": "66b2e7a06db7605d", "shell": "8a27214eeb51b76a", "chrome": "e1753827ab127faf", "main": "7c954571eda643e0"}),
     # ⚠ re-baselined 22 September 2026 — `head` ONLY, by the four CSS rules the
     # role picker and the empty action cell needed (`AUTH_ADMIN_STYLES`, +262
     # bytes). `main` is byte-identical and that is the measurement that matters

@@ -840,6 +840,15 @@ GRID_HEADER_FIELDS = ("system", "material", "dia_meter", "area")
 MAX_GRID_ROWS = 200
 
 
+def _count_word(n: int) -> str:
+    """`10` -> `Ten`: the seeded-row count as a word, so the copy cannot drift."""
+    words = ("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven",
+             "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen",
+             "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen",
+             "Nineteen", "Twenty")
+    return words[n] if 0 <= n < len(words) else str(n)
+
+
 def is_joint(ms) -> bool:
     """Is this sheet the joint (location x diameter) model?"""
     return str((ms or {}).get("grid_model") or "") == GRID_MODEL_JOINT
@@ -1474,7 +1483,7 @@ def _joint_grid_form(boq: dict, data: dict, sheet: dict = None) -> str:
     <div class="form-section">
       <div class="section-title">Joint measurement grid</div>
       <p style="font-size:.82rem;color:var(--muted);margin:-.4rem 0 .9rem;">
-        The seventeen locations from the client's own form are seeded below.
+        {_count_word(len(DEFAULT_LOCATION_ROWS))} common locations are seeded below.
         Add, rename or remove rows as the site needs. <b>Blank rows are not
         printed</b> &mdash; a ruled blank underneath a countersignature is an
         invitation to write on the document after it is signed.

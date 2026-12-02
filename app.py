@@ -76,6 +76,7 @@ from auth import auth_bp         # Imports nothing that prints, so it may be
 
 import branding as B             # Runtime overrides are pushed onto this module
 import db                        # MySQL persistence (config from .env)
+import html_comments             # View-Source hygiene, off unless STRIP_HTML_COMMENTS=1
 from store import STORE
 
 # ── App Initialization ────────────────────────────────────────────────────────
@@ -213,6 +214,10 @@ app.register_blueprint(auth_bp)               # Mounted at / — /login, /setup,
 # that closes the app; the two are separate so that turning access control off
 # again is one revert rather than an excavation.
 auth.install(app)
+
+# Strips developer `<!-- -->` notes from HTML responses — only when the box's
+# .env sets STRIP_HTML_COMMENTS=1. Unset (the default) it changes nothing.
+html_comments.install(app)
 
 # ⚠ **This is the line that closes the application.** Every endpoint not
 # classified in `auth.ROUTE_PERMISSIONS` is refused from here on, including to

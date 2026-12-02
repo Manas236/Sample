@@ -484,7 +484,7 @@ WINNER = {"date": "2026-08-21", "rate": 9300, "vendor_ref": "SPD/Q/2608-114",
 PO_INVERTERS = {"date": "2026-08-24", "vendor": "powerwave", "vendor_ref": "PWI/SO/5521",
                 "notes": "Inverters for the Bhiwandi 350 kWp plant.",
                 "lines": {("A", "2"): 3, ("A", "3"): 1}}
-PO_STRUCTURE = {"date": "2026-08-26", "vendor": "steelform", "vendor_ref": "SF/WO/0912",
+PO_STRUCTURE = {"date": "2026-08-26", "vendor": "steelform", "vendor_ref": "STF/WO/0912",
                 "notes": "HDG structure and walkway, fabricated to our drawing HG-SGP-ST-01.",
                 "lines": {("B", "1"): 350.75, ("B", "2"): 380}}
 PO_BOS = {"date": "2026-08-28", "vendor": "konnect", "vendor_ref": "KCB/PO-ACK/233",
