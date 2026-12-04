@@ -9612,6 +9612,48 @@ no way out.
 | Route | View |
 |---|---|
 | `GET,POST /settings/` | `edit_settings` |
+| `GET,POST /settings/branding` | `client_branding` (4 Dec 2026, `settings.edit`) |
+
+#### Client branding — `/settings/branding` (4 December 2026)
+
+A switch, **Use client branding**, with its own **company name** (required to
+switch on, whitespace collapsed, ≤ 60 characters) and its own **logo** (PNG,
+JPEG, WebP or SVG, ≤ 2 MB). While ON, the name and logo replace the configured
+ones **everywhere `branding` is read**: the nav, the sign-in page, every tab
+title, the dashboard, footers, the public page, and every printed letterhead.
+The statutory block — legal name, address, GSTIN, PAN, phone, e-mail, bank —
+is **not** overlaid and stays the configured company's.
+
+* **Storage:** `STORE["settings"]["client_branding"]` =
+  `{on, name, logo: {doc, nav, favicon, kind} | {}, updated_at, updated_by}`.
+  A settings row like every other — no table, no migration; a database without
+  the row is OFF. The `company` and `logo` records are never written by it.
+* **Runtime:** `branding.apply_client_branding()` (called at boot in `app.py`
+  after `apply_settings()` / `apply_logo()`, and on every save) overlays
+  `COMPANY_NAME`, `APP_NAME` and `LOGO_*`; `branding._BASE` keeps the configured
+  values so OFF restores them exactly. **While OFF the old code path runs** —
+  every print golden is unchanged, and `tests/test_client_branding.py` turns it
+  on and off through the route and re-runs them.
+* **ON with no client logo = no logo** (name in text, monogram tab icon), never
+  the configured company's logo.
+* **The "For …" signature line** prints a document's STORED `company_branch`.
+  `branding.branch_of()` swaps it for the client name only while ON and only
+  when the stored value is the configured company name (or blank); a real
+  branch name prints as stored. Applied at the nine print sites, including the
+  single line in `quotation.view_quotation()` (already an unfrozen function).
+* **`current_settings()` returns the CONFIGURED company name while ON**, so the
+  settings form never shows (and a save never writes) the client's name.
+* **Logo validation** is the leaf `brandlogo.py`: extension and sniffed content
+  must agree; rasters go through `logo.encode()` (re-encoded PNG, no
+  metadata); SVG is parsed with `defusedxml` (no DTD/entities) and refused for
+  `<script>`, `<foreignObject>`, animation elements, `on*` handlers,
+  `javascript:`, and any href / `url()` that is not a `#fragment` or an inline
+  raster data URI; what passes is re-serialised and stored as a data URI.
+  Logos are data URIs, so a new upload is in the very next page (no URL to
+  cache-bust).
+* **Who:** `settings.edit` (Owner, Director). Every other role: 403 on GET and
+  POST (the central gate). Reached from the "Client Branding" section at the
+  top of `/settings/`.
 
 One form. **Company Identity** (legal name, tagline, address, phone, e-mail,
 web, GSTIN, PAN, branches, signatory) and **Bank Details** (bank, account name,

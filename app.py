@@ -67,7 +67,7 @@ from attachment import attachment_bp     # File attachments on a charge / receip
                                  # print golden. Reachable by URL; the link is
                                  # queued work. Same call charge.py made.
 from address import address_bp   # Standalone address book
-from settings import settings_bp, ensure_default_settings, load_saved, load_logo  # Company identity & bank details
+from settings import settings_bp, ensure_default_settings, load_saved, load_logo, load_client_branding  # Company identity & bank details
 from landing import landing_bp   # The PUBLIC landing page at /welcome, built
                                  # from /settings. Imports settings, never auth.
 import auth                      # Identity, roles and the default-deny gate.
@@ -111,6 +111,9 @@ def _boot_persistence() -> None:
     # running it in both processes is harmless. The logo is its own record.
     B.apply_settings(load_saved())
     B.apply_logo(load_logo())
+    # Client branding (4 Dec 2026): a runtime overlay on the name and logo
+    # only, applied last so it sits on top of both. No record = OFF.
+    B.apply_client_branding(load_client_branding())
 
 
 _boot_persistence()

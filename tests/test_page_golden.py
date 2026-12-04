@@ -442,8 +442,9 @@ PAGES = {
     # was a499293306ea5d30 / 80230 before the white-label re-baseline (October 2026)
     # was 6dc5c9c79a1632f1 / 68394 before the white-label re-baseline (October 2026)
     # was 75c66f3ae4969cec / 70537 before the Product Inquiry rename (27 Nov 2026)
-    ("settings",        "/settings/"):                 ("e51b1ed47d15b2a2", 70538,
-        {"head": "66b2e7a06db7605d", "shell": "8a27214eeb51b76a", "chrome": "e1753827ab127faf", "main": "87c073f00b4a938d"}),
+    # was e51b1ed47d15b2a2 / 70538 before the Client Branding section (4 Dec 2026, main only)
+    ("settings",        "/settings/"):                 ("285b8635e7a95eb9", 70985,
+        {"head": "66b2e7a06db7605d", "shell": "8a27214eeb51b76a", "chrome": "e1753827ab127faf", "main": "51bbaa9d98b744c2"}),
     # ⚠ re-baselined 22 September 2026 — `head` ONLY, by the four CSS rules the
     # role picker and the empty action cell needed (`AUTH_ADMIN_STYLES`, +262
     # bytes). `main` is byte-identical and that is the measurement that matters

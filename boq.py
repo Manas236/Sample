@@ -2255,7 +2255,7 @@ def _document_html(boq: dict, show_rate_breakup: bool = False) -> str:
         notes_html = (f'<div class="tnc-section"><div class="tnc-title">Notes</div>'
                       f'<div style="white-space:pre-wrap;">{P.esc(boq.get("notes"))}</div></div>')
 
-    comp_br   = P.esc(boq.get("company_branch")) or P.esc(B.COMPANY_NAME)
+    comp_br   = P.esc(B.branch_of(boq.get("company_branch"))) or P.esc(B.COMPANY_NAME)
     signatory = P.esc(boq.get("auth_signatory")) or P.esc(B.COMPANY_SIGNATORY)
 
     return f"""

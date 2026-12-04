@@ -730,6 +730,7 @@ ROUTE_PERMISSIONS = {
     "auth.access_log":            "admin.access_log",
     "settings.edit_settings":     "settings.edit",
     "settings.terms_library":     "settings.edit",
+    "settings.client_branding":   "settings.edit",
 
     # ── General ──────────────────────────────────────────────────────────────
     "dashboard.index":            "dashboard.view",

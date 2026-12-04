@@ -1216,6 +1216,17 @@ def test_logo_imports_nothing_from_the_app():
     assert "PIL" not in imports_of("logo", top_level_only=True)
 
 
+def test_brandlogo_is_a_leaf():
+    """
+    `brandlogo.py` (4 December 2026) validates the client-branding logo. It
+    reuses `logo.py`'s raster pipeline and parses SVG with defusedxml; it
+    reaches nothing else of the app (no STORE, no Flask, no branding).
+    """
+    allowed = {"base64", "re", "xml", "defusedxml", "logo"}
+    assert imports_of("brandlogo") <= allowed, imports_of("brandlogo") - allowed
+    assert "defusedxml" not in imports_of("brandlogo", top_level_only=True)
+
+
 def test_the_public_landing_page_reaches_only_what_it_publishes():
     """
     `landing.py` is the one PUBLIC page that draws company content. Anything it
@@ -1299,9 +1310,14 @@ def test_only_sheetimport_reads_a_workbook():
     workbook reader would be a second parser to keep in step.
     """
     readers = {"openpyxl", "xlrd", "defusedxml"}
+    # `brandlogo` (4 Dec 2026) parses an uploaded SVG logo with defusedxml —
+    # the safe XML parser, not a workbook reader — and may import nothing else
+    # that reads a workbook (asserted below).
     offenders = sorted(m.stem for m in REPO.glob("*.py")
-                       if m.stem != "sheetimport" and imports_of(m.stem) & readers)
+                       if m.stem not in ("sheetimport", "brandlogo")
+                       and imports_of(m.stem) & readers)
     assert offenders == [], offenders
+    assert not imports_of("brandlogo") & {"openpyxl", "xlrd"}
 
 
 def test_the_seeded_part_list_is_a_prefill_and_not_a_collection():
