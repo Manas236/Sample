@@ -370,7 +370,7 @@ def boq1_lines(module_pct=8, walkway_qty=420):
     ]
 
 
-BOQ1_REV1_NOTE = "Revision 1 after negotiation (14 Aug 2026): module margin 8% -> 6%, walkway 420 -> 380 m."
+BOQ1_REV1_NOTE = "Revision 1 after negotiation (14 Aug 2026): revised module price, walkway 420 -> 380 m."
 
 # =============================================================================
 # PROJECT 2 — 60 kWp housing society (earlier stage)

@@ -208,3 +208,9 @@ def test_challan_numbers_have_a_single_separator(built):
     """The app adds the '/' itself: a prefix ending in '/' printed HG/DC//0001."""
     refs = [dc["ref"] for dc in STORE["delivery_challans"].values()]
     assert refs and all("//" not in r and r.startswith("HG/DC/") for r in refs), refs
+
+
+def test_no_customer_facing_boq_note_mentions_our_margin(built):
+    """BOQ notes print on the customer's copy; our margin must never be on it."""
+    for b in STORE["boqs"].values():
+        assert "margin" not in (b.get("notes") or "").lower(), b.get("notes")
