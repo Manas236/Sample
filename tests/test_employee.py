@@ -666,3 +666,12 @@ def test_the_employees_collection_is_registered_for_persistence():
     import db
     assert "employees" in db.COLLECTIONS
     assert "employees" in STORE
+
+
+def test_the_employee_form_tab_title_is_plain_text(client):
+    """The heading's accent <span> must not reach <title> (it showed escaped)."""
+    import re
+    for url in ("/employee/new",):
+        html = client.get(url).get_data(as_text=True)
+        title = re.search(r"<title>(.*?)</title>", html, re.S).group(1)
+        assert "span" not in title and title.startswith("New Employee"), title
