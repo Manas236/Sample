@@ -258,6 +258,26 @@ ADDRESSES = [
     _addr("skyline", "SkyLine Solar Installers", "vendor", "SkyLine Solar Installers",
           "Mr. L. Supervisor", "Room 4, Example Chawl Road", "Kopri", "Thane", "400603",
           "+91 98200 20006", "work@skylineinstall.example", "27AAAFS0000L1ZN"),
+    # Leads in the sales pipeline (quotations only — no project yet).
+    _addr("sahyadri", "Sahyadri Agro Processors — Nashik", "billing",
+          "Sahyadri Agro Processors Pvt Ltd", "Mr. A. Plant Manager",
+          "Gat No. 112, Example Food Park", "Dindori Road", "Nashik", "422004",
+          "+91 98200 10006", "plant@sahyadriagro.example", "27AAACS0000A1ZG"),
+    _addr("shivneri", "Shivneri Textiles — Ichalkaranji", "billing", "Shivneri Textiles LLP",
+          "Mr. T. Partner", "Plot 48, Sample Textile Park", "Kabnur", "Ichalkaranji", "416115",
+          "+91 98200 10007", "partner@shivneritex.example", "27AAAFS0000T1Z7"),
+    _addr("vasundhara", "Vasundhara Hospital Trust — Kolhapur", "billing",
+          "Vasundhara Hospital Trust", "The Administrator",
+          "Example Hospital Road", "Rajarampuri", "Kolhapur", "416008",
+          "+91 98200 10008", "admin@vasundharahospital.example", "27AAATV0000H1Z0"),
+    _addr("raigad", "Raigad Auto Components — Taloja", "billing",
+          "Raigad Auto Components Pvt Ltd", "Mr. R. Purchase",
+          "Plot T-19, Taloja MIDC", "Panvel", "Taloja", "410208",
+          "+91 98200 10009", "purchase@raigadauto.example", "27AAACR0000A1ZH"),
+    _addr("deccan", "Deccan Pharma Packaging — Chakan", "billing",
+          "Deccan Pharma Packaging Pvt Ltd", "Ms. D. Projects",
+          "Plot C-7, Chakan MIDC Phase II", "Khed", "Chakan", "410501",
+          "+91 98200 10010", "projects@deccanpharmapack.example", "27AAACD0000P1Z0"),
 ]
 
 PROJECT_1 = {"name": "Shree Ganesh Polymers — 350 kWp Rooftop", "client": "Shree Ganesh Polymers Pvt Ltd",
@@ -413,6 +433,45 @@ QUOTE_LEAD = {"qtn_date": "2026-10-14", "buyer_ref": "KCS/RFQ/07",
               "picks": [("SOL-MOD-TOPCON", 0, 209, None), ("SOL-INV-STR", 2, 1, None),
                         ("SOL-INV-STR", 0, 2, None)]}
 
+# The rest of the sales pipeline: one offer per stage, so the dashboard funnel,
+# the win rate and the register's tabs all have something to show. Each tuple:
+# (quotation, stage, update posted to /quotation/<id>/update).
+QUOTE_PIPELINE = [
+    ({"qtn_date": "2026-07-22", "buyer_ref": "RAC/ENG/2026/14", "account": "raigad",
+      "other_ref": "200 kWp rooftop, Taloja plant — supply offer",
+      "picks": [("SOL-MOD-TOPCON", 0, 348, None), ("SOL-INV-STR", 2, 2, None)]},
+     {"sales_stage": "Closed Lost",
+      "lost_reason": "Price: awarded to a competitor quoting a lower per-Wp rate",
+      "stage_note": "Client went with the L1 bidder after the second round."}),
+    ({"qtn_date": "2026-09-08", "buyer_ref": "SAP/PRJ/SOLAR-01", "account": "sahyadri",
+      "other_ref": "500 kWp ground-mount, Dindori — supply offer",
+      "picks": [("SOL-MOD-TOPCON", 1, 848, None), ("SOL-INV-STR", 2, 5, None)]},
+     {"sales_stage": "Negotiation",
+      "stage_note": "Technical bid cleared; price discussion with the MD on 2 Dec."}),
+    ({"qtn_date": "2026-09-25", "buyer_ref": "VHT/ADM/2026/77", "account": "vasundhara",
+      "other_ref": "80 kWp hospital rooftop — supply offer",
+      "picks": [("SOL-MOD-TOPCON", 0, 140, None), ("SOL-INV-STR", 1, 1, None),
+                ("SOL-INV-STR", 0, 3, None)]},
+     {"sales_stage": "PO Expected",
+      "stage_note": "Trustees approved; PO promised after the board meeting."}),
+    ({"qtn_date": "2026-10-21", "buyer_ref": "DPP/CAPEX/26-11", "account": "deccan",
+      "other_ref": "150 kWp rooftop, Chakan — supply offer",
+      "picks": [("SOL-MOD-TOPCON", 0, 261, None), ("SOL-INV-STR", 1, 3, None)]},
+     {"sales_stage": "Commercial",
+      "stage_note": "Commercial bid submitted; awaiting their purchase committee."}),
+    ({"qtn_date": "2026-11-12", "buyer_ref": "STL/ENQ/0311", "account": "shivneri",
+      "other_ref": "250 kWp rooftop, Ichalkaranji — supply offer",
+      "picks": [("SOL-MOD-PERC", 0, 459, None), ("SOL-INV-STR", 2, 2, None),
+                ("SOL-INV-STR", 1, 1, None)]},
+     {"sales_stage": "Technical",
+      "stage_note": "Roof survey done; structural report shared with the client."}),
+]
+
+# Project 1's budgetary offer became the order: marked Closed Won with the PO.
+QUOTE_P1_WON = {"sales_stage": "Closed Won", "po_number": "SGP/PO/2026/118",
+                "po_date": "2026-08-18", "po_value": "10389297",
+                "stage_note": "Order placed against BOQ rev 1 (supply and installation)."}
+
 INQUIRIES = [   # the same modules asked of two distributors
     {"date": "2026-08-17", "vendor": "sunpeak", "notes": "Please quote your best price for "
      "TOPCon 575 Wp modules, delivery to Bhiwandi in two lots."},
@@ -509,7 +568,8 @@ P2_DC = {"date": "2026-11-10", "notes": "Lot 1: modules, structure and DC cable"
 P2_RA = {"date": "2026-11-14", "notes": "RA 1 — supply against challan 1"}
 
 STAGES = ("settings", "masters", "project1_boq", "project1_buy", "project1_chain",
-          "project1_costs", "people", "project2", "lead")
+          "project1_costs", "people", "project2", "lead",
+          "pipeline")
 
 
 # =============================================================================
@@ -850,10 +910,27 @@ def _stage_lead(d, ids):
     ids["quote_lead"] = _quotation(d, ids, QUOTE_LEAD)
 
 
+def _pipeline_update(d, qid, update):
+    d.post(f"/quotation/{qid}/update", update)
+    q = d.store["quotations"][qid]
+    if q.get("sales_stage") != update["sales_stage"]:
+        raise DS.SeedError(f"/quotation/{qid}/update did not move the stage")
+
+
+def _stage_pipeline(d, ids):
+    _pipeline_update(d, ids["quote_p1"], QUOTE_P1_WON)
+    ids["quote_pipeline"] = []
+    for q, update in QUOTE_PIPELINE:
+        qid = _quotation(d, ids, q)
+        _pipeline_update(d, qid, update)
+        ids["quote_pipeline"].append(qid)
+
+
 _STAGE_FUNCS = {"settings": _stage_settings, "masters": _stage_masters,
                 "project1_boq": _stage_project1_boq, "project1_buy": _stage_project1_buy,
                 "project1_chain": _stage_project1_chain, "project1_costs": _stage_project1_costs,
-                "people": _stage_people, "project2": _stage_project2, "lead": _stage_lead}
+                "people": _stage_people, "project2": _stage_project2, "lead": _stage_lead,
+                "pipeline": _stage_pipeline}
 
 
 def build(client, store, stages=STAGES) -> dict:

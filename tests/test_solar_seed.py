@@ -44,10 +44,10 @@ def test_the_seed_builds_every_collection_through_the_routes(built):
     counts = {c: len(STORE[c]) for c in db.COLLECTIONS
               if STORE[c] and c not in ("users", "roles")}
     assert counts == {
-        "quotations": 2, "purchases": 5, "purchase_orders": 2, "specs": 16, "boqs": 3,
+        "quotations": 7, "purchases": 5, "purchase_orders": 2, "specs": 16, "boqs": 3,
         "ra_bills": 4, "receipts": 2, "delivery_challans": 4, "measurements": 1,
         "projects": 2, "charges": 5, "employees": 6, "attendance": 270, "attachments": 5,
-        "addresses": 11, "settings": 8,
+        "addresses": 16, "settings": 8,
     }
     assert SS.is_seeded(STORE)
 
@@ -101,7 +101,7 @@ def test_every_print_route_for_every_seeded_document_renders(built, client):
     bad = [(u, client.get(u).status_code) for u in urls]
     bad = [x for x in bad if x[1] != 200]
     assert not bad, bad
-    assert len(urls) == 3 + 4 + 4 + 2 + 1 + 2 + 5
+    assert len(urls) == 3 + 4 + 4 + 2 + 1 + 7 + 5
 
 
 def test_one_login_per_role():
@@ -191,3 +191,15 @@ def test_project_1_shows_a_positive_planned_and_actual_margin_and_money_owed(bui
     assert f["outstanding"] > 0 and f["billed_pct"] > 90
     html = client.get(f"/projects/view/{built['project1']}").get_data(as_text=True)
     assert PNL.money(f["actual_margin"]) in html and "Superseded, not counted" in html
+
+
+def test_the_sales_pipeline_has_a_deal_at_every_stage_and_project_1_is_won(built):
+    """The dashboard's funnel, win rate and Won/Lost tabs all need data to show."""
+    import pipeline as PL
+    stages = {PL.stage_of(q) for q in STORE["quotations"].values()}
+    assert {"Budgetary - Stage I", "Technical", "Commercial", "Negotiation",
+            "PO Expected", PL.STAGE_WON, PL.STAGE_LOST} <= stages
+    won = [q for q in STORE["quotations"].values() if PL.stage_of(q) == PL.STAGE_WON]
+    assert len(won) == 1 and won[0]["account_name"] == SS.PROJECT_1["client"]
+    assert won[0]["po_number"] and float(won[0]["po_value"]) > 0
+
