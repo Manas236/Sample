@@ -203,3 +203,8 @@ def test_the_sales_pipeline_has_a_deal_at_every_stage_and_project_1_is_won(built
     assert len(won) == 1 and won[0]["account_name"] == SS.PROJECT_1["client"]
     assert won[0]["po_number"] and float(won[0]["po_value"]) > 0
 
+
+def test_challan_numbers_have_a_single_separator(built):
+    """The app adds the '/' itself: a prefix ending in '/' printed HG/DC//0001."""
+    refs = [dc["ref"] for dc in STORE["delivery_challans"].values()]
+    assert refs and all("//" not in r and r.startswith("HG/DC/") for r in refs), refs

@@ -630,7 +630,7 @@ def _stage_settings(d, ids):
     over = dict(COMPANY)
     over.update({f"landing_{k}": v for k, v in LANDING.items()})
     # The challan book's prefix (blank by default — a paper book has none).
-    over.update({"dc_prefix": "HG/DC/", "dc_next_no": "1"})
+    over.update({"dc_prefix": "HG/DC", "dc_next_no": "1"})
     r = _post_form(d, "/settings/", "COMPANY_NAME", over,
                    files={"logo_file": (io.BytesIO(sun_png()), "helios-sun.png", "image/png")})
     company = (d.store.get("settings") or {}).get("company") or {}
