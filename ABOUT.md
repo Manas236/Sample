@@ -12004,6 +12004,12 @@ little less CSS.
 - Money **on screen** renders as `&#8377;&nbsp;{v:,.0f}`. Money **on the
   printed document** goes through `_inr()` — Indian digit grouping, no symbol.
   Do not mix them. Quantities use `_fmt_qty()` (drops a trailing `.0`).
+  **Exceptions that already group the Indian way on screen:** the dashboard
+  (`dashboard.inr()` / `compact()`), the RA bill view, and — from 4 December
+  2026 — the project page's Profit & Loss panel (`pnl.money()`), because it
+  sits beside BOQ and RA figures the customer reads in lakh/crore. The other
+  registers still use `{v:,.0f}`; moving them is a cross-module change with
+  page goldens to re-baseline, not done.
 - Remember the doubled braces in f-string HTML.
 - **Escape every user-supplied value at the point you interpolate it**, with
   `P.esc` (`pipeline.esc`, i.e. `html.escape(..., quote=True)`). Not in a

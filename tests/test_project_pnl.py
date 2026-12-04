@@ -131,3 +131,12 @@ def test_a_role_without_attendance_sees_the_labour_withheld(client, project):
         assert "withheld for your role" in html
     finally:
         STORE["users"].pop(u["id"], None)
+
+
+def test_pnl_money_uses_indian_digit_grouping():
+    import pnl as PNL
+    assert PNL.money(10389297) == "&#8377;&nbsp;1,03,89,297"
+    assert PNL.money(805980.4) == "&#8377;&nbsp;8,05,980"
+    assert PNL.money(999) == "&#8377;&nbsp;999"
+    assert PNL.money(-125000) == "&#8377;&nbsp;-1,25,000"
+    assert PNL.money(0) == "&#8377;&nbsp;0"
