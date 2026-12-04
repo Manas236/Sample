@@ -407,8 +407,9 @@ PAGES = {
     # was 52eec3cf3cd7c8cd / 66001 before the white-label re-baseline (October 2026)
     # was 0469ebdec7ce6bf7 / 48683 before the white-label re-baseline (October 2026)
     # was ac61979355310e12 / 50826 before the Product Inquiry rename (27 Nov 2026)
-    ("charges",         "/charge/"):                   ("6e1fa577cd83a3ab", 50818,
-        {"head": "3570a389ec06c23c", "shell": "8a27214eeb51b76a", "chrome": "c068e2333c46cc49", "main": "8c02fcfc0de05545"}),
+    # was 6e1fa577cd83a3ab / 50818 before the ledger table scrolled inside its card (4 Dec 2026)
+    ("charges",         "/charge/"):                   ("5bb065d9f7fbec19", 50843,
+        {"head": "3570a389ec06c23c", "shell": "8a27214eeb51b76a", "chrome": "c068e2333c46cc49", "main": "7e42c8a70389a2c8"}),
     # was def4ca415fbc0f49 / 75650 before the white-label re-baseline (October 2026)
     # was 6773497e89718a2f / 58068 before the white-label re-baseline (October 2026)
     # was e2c17da9faf8328b / 60211 before the Product Inquiry rename (27 Nov 2026)
