@@ -190,9 +190,27 @@ PNL_CSS = """
 SLICE_COLOURS = ("#2563eb", "#f59e0b", "#10b981", "#8b5cf6")
 
 
+def _indian(n: int) -> str:
+    """Indian digit grouping: 10389297 -> '1,03,89,297'."""
+    sign, s = ("-", str(-n)) if n < 0 else ("", str(n))
+    if len(s) > 3:
+        head, tail = s[:-3], s[-3:]
+        groups = []
+        while len(head) > 2:
+            groups.insert(0, head[-2:])
+            head = head[:-2]
+        s = ",".join(([head] if head else []) + groups + [tail])
+    return sign + s
+
+
 def money(v) -> str:
-    """On-screen money, the app's convention (ABOUT.md §9). Not escaped."""
-    return f"&#8377;&nbsp;{_f(v):,.0f}"
+    """
+    On-screen money, whole rupees, in INDIAN digit grouping (lakh / crore) —
+    the grouping the RA bill, the dashboard and every printed document use,
+    so the P&L's contract value reads the same as the BOQ it comes from
+    (4 December 2026; it was `{:,.0f}`, which printed 10,389,297). Not escaped.
+    """
+    return f"&#8377;&nbsp;{_indian(int(round(_f(v))))}"
 
 
 def pie_svg(parts: list, size: int = 180) -> str:

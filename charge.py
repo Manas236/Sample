@@ -226,7 +226,7 @@ def list_charges():
     </form>
   </div>
   
-  <div class="form-section">
+  <div class="form-section" style="overflow-x:auto;">
     <table class="ledger-table">
       <thead><tr>
         <th>Date</th>

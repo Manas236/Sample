@@ -391,8 +391,9 @@ PAGES = {
     # was 9d555843bde69793 / 59652 before the white-label re-baseline (October 2026)
     # was a130561a600fa7fe / 61795 before the Product Inquiry rename (27 Nov 2026)
     # was 58b7f53b2bf1411a / 61787 before the Profit & Loss and RA-bills panels (27 Nov 2026)
-    ("project page",    f"/projects/view/{GOLD_PROJECT}"): ("5a191a8307f1bc70", 67209,
-        {"head": "869f4ed6e4102f76", "shell": "8a27214eeb51b76a", "chrome": "b73c7948e46bd897", "main": "443a3f40779f8899"}),
+    # was 5a191a8307f1bc70 / 67209 before the P&L panel's Indian digit grouping (4 Dec 2026)
+    ("project page",    f"/projects/view/{GOLD_PROJECT}"): ("094ac6f7c7569ba7", 67217,
+        {"head": "869f4ed6e4102f76", "shell": "8a27214eeb51b76a", "chrome": "b73c7948e46bd897", "main": "51f219ffb4279dee"}),
     # was fd7d40f31d63a52e / 66359 before the white-label re-baseline (October 2026)
     # was a3e368d5049fc080 / 49045 before the white-label re-baseline (October 2026)
     # was b2190c2241795900 / 51188 before the Product Inquiry rename (27 Nov 2026)
@@ -406,8 +407,9 @@ PAGES = {
     # was 52eec3cf3cd7c8cd / 66001 before the white-label re-baseline (October 2026)
     # was 0469ebdec7ce6bf7 / 48683 before the white-label re-baseline (October 2026)
     # was ac61979355310e12 / 50826 before the Product Inquiry rename (27 Nov 2026)
-    ("charges",         "/charge/"):                   ("6e1fa577cd83a3ab", 50818,
-        {"head": "3570a389ec06c23c", "shell": "8a27214eeb51b76a", "chrome": "c068e2333c46cc49", "main": "8c02fcfc0de05545"}),
+    # was 6e1fa577cd83a3ab / 50818 before the ledger table scrolled inside its card (4 Dec 2026)
+    ("charges",         "/charge/"):                   ("5bb065d9f7fbec19", 50843,
+        {"head": "3570a389ec06c23c", "shell": "8a27214eeb51b76a", "chrome": "c068e2333c46cc49", "main": "7e42c8a70389a2c8"}),
     # was def4ca415fbc0f49 / 75650 before the white-label re-baseline (October 2026)
     # was 6773497e89718a2f / 58068 before the white-label re-baseline (October 2026)
     # was e2c17da9faf8328b / 60211 before the Product Inquiry rename (27 Nov 2026)
@@ -440,8 +442,9 @@ PAGES = {
     # was a499293306ea5d30 / 80230 before the white-label re-baseline (October 2026)
     # was 6dc5c9c79a1632f1 / 68394 before the white-label re-baseline (October 2026)
     # was 75c66f3ae4969cec / 70537 before the Product Inquiry rename (27 Nov 2026)
-    ("settings",        "/settings/"):                 ("e51b1ed47d15b2a2", 70538,
-        {"head": "66b2e7a06db7605d", "shell": "8a27214eeb51b76a", "chrome": "e1753827ab127faf", "main": "87c073f00b4a938d"}),
+    # was e51b1ed47d15b2a2 / 70538 before the Client Branding section (4 Dec 2026, main only)
+    ("settings",        "/settings/"):                 ("285b8635e7a95eb9", 70985,
+        {"head": "66b2e7a06db7605d", "shell": "8a27214eeb51b76a", "chrome": "e1753827ab127faf", "main": "51bbaa9d98b744c2"}),
     # ⚠ re-baselined 22 September 2026 — `head` ONLY, by the four CSS rules the
     # role picker and the empty action cell needed (`AUTH_ADMIN_STYLES`, +262
     # bytes). `main` is byte-identical and that is the measurement that matters

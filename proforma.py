@@ -1200,7 +1200,7 @@ def view_proforma(id: str):
         src_line = (f'<span class="ds-src"> &middot; against Quotation '
                     f'{P.esc(pi["quotation_ref"])}</span>')
 
-    comp_br   = P.esc(pi.get("company_branch")) or P.esc(B.COMPANY_NAME)
+    comp_br   = P.esc(B.branch_of(pi.get("company_branch"))) or P.esc(B.COMPANY_NAME)
     signatory = P.esc(pi.get("auth_signatory")) or P.esc(B.COMPANY_SIGNATORY)
 
     q_view = (url_for("quotation.view_quotation", id=pi["quotation_id"])

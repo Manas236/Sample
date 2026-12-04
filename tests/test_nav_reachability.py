@@ -355,6 +355,11 @@ UNLINKED_ON_PURPOSE = {
     # page (`/boq/summary/<id>`), where the terms are used. A link on the
     # settings form itself would move that page's golden for a convenience.
     "settings.terms_library": "reached from each BOQ's Price summary & terms page",
+    # ── Client branding, 4 December 2026 ────────────────────────────────────
+    #
+    # A sub-page of Settings for the admin tier (`settings.edit`), reached from
+    # the "Client Branding" section at the top of the settings page.
+    "settings.client_branding": "reached from the Client Branding section of /settings",
 }
 
 

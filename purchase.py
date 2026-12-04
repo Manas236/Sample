@@ -4065,7 +4065,7 @@ def view_purchase(id: str):
         note_html = (f'<div class="po-note"><span class="pn-lbl">Note:</span> '
                      f'{P.esc(po["notes"])}</div>')
 
-    comp_br   = P.esc(po.get("company_branch")) or P.esc(B.COMPANY_NAME)
+    comp_br   = P.esc(B.branch_of(po.get("company_branch"))) or P.esc(B.COMPANY_NAME)
     signatory = P.esc(po.get("auth_signatory")) or P.esc(B.COMPANY_SIGNATORY)
 
     # ── Screen-only panel: lifecycle + audit trail ────────────────────────

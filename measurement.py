@@ -2079,7 +2079,7 @@ def _legacy_document_html(ms: dict) -> str:
 {DS.items_table(MS_COLUMNS, rows)}
   </div>{note_html}
 
-{DS.sig_block(P.esc(ms.get("company_branch")), P.esc(ms.get("auth_signatory")),
+{DS.sig_block(P.esc(B.branch_of(ms.get("company_branch"))), P.esc(ms.get("auth_signatory")),
               left_html=witness_html)}
 
 {DS.sheet_close()}

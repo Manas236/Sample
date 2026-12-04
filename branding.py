@@ -127,13 +127,25 @@ def apply_settings(saved: dict) -> None:
     for key in SETTINGS_KEYS + OPTIONAL_KEYS:
         value = str(saved.get(key, "") or "").strip()
         globals()[key] = value or DEFAULTS[key]
+    _BASE["COMPANY_NAME"] = COMPANY_NAME
     globals()["APP_NAME"] = app_name_of(COMPANY_NAME)
+    if client_branding_on():
+        _overlay()
     _refresh_icon()
 
 
 def current_settings() -> dict:
-    """The live value of every statutory field — what the amber dot counts."""
-    return {k: globals()[k] for k in SETTINGS_KEYS}
+    """
+    The live value of every statutory field — what the amber dot counts, and
+    what the /settings form is filled from. The company name is the CONFIGURED
+    one even while client branding is on (section 3b): the form must never
+    show the client's name in that box, or saving it would write the client's
+    name into the configuration the switch promises not to touch.
+    """
+    out = {k: globals()[k] for k in SETTINGS_KEYS}
+    if client_branding_on():
+        out["COMPANY_NAME"] = _BASE["COMPANY_NAME"]
+    return out
 
 
 def current_optional() -> dict:
@@ -416,10 +428,110 @@ def apply_logo(rec: dict) -> None:
     globals()["LOGO_DOC_URI"] = _logo_value(rec, "doc")
     globals()["LOGO_URI"] = _logo_value(rec, "nav") or LOGO_DOC_URI
     globals()["FAVICON_URI"] = _logo_value(rec, "favicon")
+    _BASE.update(LOGO_DOC_URI=LOGO_DOC_URI, LOGO_URI=LOGO_URI, FAVICON_URI=FAVICON_URI)
+    if client_branding_on():
+        _overlay()
     _refresh_icon()
 
 
 _refresh_icon()
+
+
+# =============================================================================
+# 3b. CLIENT BRANDING — a runtime overlay on the name and the logo (4 Dec 2026)
+# =============================================================================
+# /settings/branding carries a switch, "Use client branding", with its own
+# company name and its own logo, stored in STORE["settings"]["client_branding"]
+# (settings.py) — NOT in the "company" or "logo" records. While it is ON this
+# module's COMPANY_NAME, APP_NAME and LOGO_* are the client's, so every reader
+# (nav, login, tab titles, dashboard, footer, landing page, every letterhead)
+# follows at its next render, with no restart. The statutory block (legal
+# name, address, GSTIN, PAN, phone, bank) is deliberately NOT overlaid.
+#
+# ⚠ **OFF runs the code path that existed before this section.** apply_settings()
+#   and apply_logo() only RECORD the configured values in _BASE while the switch
+#   is off; nothing is overlaid, so every golden is byte-identical.
+#
+# ⚠ ON with no client logo means NO logo (the name in text, a monogram in the
+#   tab) — never the configured company's logo under the client's name.
+
+_BASE = {"COMPANY_NAME": COMPANY_NAME, "LOGO_DOC_URI": "", "LOGO_URI": "",
+         "FAVICON_URI": ""}
+CLIENT_BRANDING = {"on": False, "name": "", "doc": "", "nav": "", "favicon": ""}
+
+# A client logo is a PNG written by logo.encode_client(), or a cleaned SVG.
+_CLIENT_LOGO_RE = re.compile(
+    r"^data:image/(png|svg\+xml);base64,[A-Za-z0-9+/]+={0,2}$")
+_CLIENT_LOGO_MAX = 3 * 1024 * 1024     # a 2 MB upload, base64-encoded
+
+
+def _client_logo_value(rec: dict, key: str) -> str:
+    val = (rec or {}).get(key) or ""
+    if isinstance(val, str) and len(val) <= _CLIENT_LOGO_MAX and _CLIENT_LOGO_RE.match(val):
+        return val
+    return ""
+
+
+def client_branding_on() -> bool:
+    """True while the switch is on AND a client name is set."""
+    return bool(CLIENT_BRANDING["on"] and CLIENT_BRANDING["name"])
+
+
+def _overlay() -> None:
+    """Put the client's name and logo onto the live globals."""
+    name = CLIENT_BRANDING["name"]
+    globals()["COMPANY_NAME"] = name
+    globals()["APP_NAME"] = app_name_of(name)
+    globals()["LOGO_DOC_URI"] = CLIENT_BRANDING["doc"]
+    globals()["LOGO_URI"] = CLIENT_BRANDING["nav"] or CLIENT_BRANDING["doc"]
+    globals()["FAVICON_URI"] = CLIENT_BRANDING["favicon"]
+
+
+def _restore() -> None:
+    """Put the configured name and logo back."""
+    globals()["COMPANY_NAME"] = _BASE["COMPANY_NAME"]
+    globals()["APP_NAME"] = app_name_of(_BASE["COMPANY_NAME"])
+    globals()["LOGO_DOC_URI"] = _BASE["LOGO_DOC_URI"]
+    globals()["LOGO_URI"] = _BASE["LOGO_URI"]
+    globals()["FAVICON_URI"] = _BASE["FAVICON_URI"]
+
+
+def apply_client_branding(rec: dict) -> None:
+    """
+    Push the stored client-branding record onto this module. Idempotent.
+    Switching off restores exactly the configured name and logo.
+    """
+    rec = rec or {}
+    was_on = client_branding_on()
+    logo = rec.get("logo") or {}
+    CLIENT_BRANDING.update(
+        on=bool(rec.get("on")),
+        name=str(rec.get("name") or "").strip(),
+        doc=_client_logo_value(logo, "doc"),
+        nav=_client_logo_value(logo, "nav"),
+        favicon=_client_logo_value(logo, "favicon"))
+    if client_branding_on():
+        _overlay()
+        _refresh_icon()
+    elif was_on:
+        _restore()
+        _refresh_icon()
+
+
+def branch_of(stored: str) -> str:
+    """
+    A document's stored "Company / Branch" (the "For …" line over the
+    signature), as it should print NOW: the client's name while client
+    branding is on and the stored value is the configured company name (or
+    blank); otherwise exactly what was stored. Plain text — the caller escapes.
+    """
+    stored = str(stored or "")
+    if not client_branding_on():
+        return stored
+    base = _BASE["COMPANY_NAME"].strip().casefold()
+    if not stored.strip() or stored.strip().casefold() in (base, app_name_of(base).casefold()):
+        return CLIENT_BRANDING["name"]
+    return stored
 
 
 def page_title(page: str) -> str:
@@ -450,6 +562,25 @@ def logo_img(px: int = 30, doc: bool = False, alt: str = "") -> str:
     # `uri` is a validated base64 PNG data URI (see _LOGO_RE), generated by
     # logo.py rather than typed, and is deliberately left raw.
     alt = _esc(alt or f"{COMPANY_NAME or APP_NAME} logo")
+    return (f'<img src="{uri}" alt="{alt}" width="{px}" height="{px}" '
+            f'style="width:{px}px;height:{px}px;object-fit:contain;display:block;"/>')
+
+
+def has_configured_logo() -> bool:
+    """True when a COMPANY logo is uploaded — whatever client branding shows."""
+    return bool(_BASE["LOGO_DOC_URI"] or _BASE["LOGO_URI"]) if client_branding_on() \
+        else has_logo()
+
+
+def configured_logo_img(px: int = 56) -> str:
+    """The configured company logo for /settings, never the client overlay's.
+    Identical to logo_img(px, doc=True) while client branding is off."""
+    if not client_branding_on():
+        return logo_img(px, doc=True)
+    uri = _BASE["LOGO_DOC_URI"]
+    if not uri:
+        return ""
+    alt = _esc(f"{_BASE['COMPANY_NAME'] or APP_NAME} logo")
     return (f'<img src="{uri}" alt="{alt}" width="{px}" height="{px}" '
             f'style="width:{px}px;height:{px}px;object-fit:contain;display:block;"/>')
 

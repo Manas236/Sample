@@ -782,7 +782,7 @@ def _document_html(dc: dict, copy_label: str = None) -> str:
 {DS.items_table(DC_COLUMNS, rows)}
   </div>{note_html}
 
-{DS.sig_block(P.esc(dc.get("company_branch")), P.esc(dc.get("auth_signatory")),
+{DS.sig_block(P.esc(B.branch_of(dc.get("company_branch"))), P.esc(dc.get("auth_signatory")),
               left_html=receiver_html)}
 
 {DS.sheet_close()}
