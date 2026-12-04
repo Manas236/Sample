@@ -375,8 +375,9 @@ PAGES = {
     # was 4ddb960f86b83e82 / 76341 before the white-label re-baseline (October 2026)
     # was fb819eb1638df401 / 59019 before the white-label re-baseline (October 2026)
     # was 456ac847a09ab607 / 61162 before the Product Inquiry rename (27 Nov 2026)
-    ("challans",        "/dc/"):                       ("3654258a5a40a094", 61154,
-        {"head": "05dcc562e23dd666", "shell": "8a27214eeb51b76a", "chrome": "89785eee3cc1934c", "main": "00010743d840cfac"}),
+    # was 3654258a5a40a094 / 61154 (head 05dcc562e23dd666) before d85fc55 changed the AB/BOQ CSS comment to HG/BOQ (4 Dec 2026, head only)
+    ("challans",        "/dc/"):                       ("7bf71a46b9864dd3", 61154,
+        {"head": "d8f3d06024008c97", "shell": "8a27214eeb51b76a", "chrome": "89785eee3cc1934c", "main": "00010743d840cfac"}),
     # was 087142596310c260 / 68945 before the white-label re-baseline (October 2026)
     # was 18c2827462adfa01 / 51623 before the white-label re-baseline (October 2026)
     # was 1d4c29955771a62d / 53766 before the Product Inquiry rename (27 Nov 2026)
@@ -405,8 +406,9 @@ PAGES = {
     # was 772b3d71abb8f8ee / 72731 before the white-label re-baseline (October 2026)
     # was 4d0c86dacdebbcbe / 55416 before the white-label re-baseline (October 2026)
     # was b6bf117f7a7caf75 / 57559 before the Product Inquiry rename (27 Nov 2026)
-    ("attendance",      f"/attendance/?date={GOLD_DATE}"): ("2930466215d64ae1", 57551,
-        {"head": "c0d5aa122d762d49", "shell": "8a27214eeb51b76a", "chrome": "a104ecb662aa50be", "main": "2ff637b8a8fdab2a"}),
+    # was 2930466215d64ae1 / 57551 (head c0d5aa122d762d49) before d85fc55 changed the AB/BOQ CSS comment to HG/BOQ (4 Dec 2026, head only)
+    ("attendance",      f"/attendance/?date={GOLD_DATE}"): ("e6e73b06c236eb20", 57551,
+        {"head": "6d11e3881c0aa386", "shell": "8a27214eeb51b76a", "chrome": "a104ecb662aa50be", "main": "2ff637b8a8fdab2a"}),
     # was 52eec3cf3cd7c8cd / 66001 before the white-label re-baseline (October 2026)
     # was 0469ebdec7ce6bf7 / 48683 before the white-label re-baseline (October 2026)
     # was ac61979355310e12 / 50826 before the Product Inquiry rename (27 Nov 2026)
