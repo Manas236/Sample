@@ -900,7 +900,10 @@ def _form(data: dict, error: str, action: str, submit_label: str,
     the figure above.
   </div>"""
 
-    return _shell(heading, f"""
+    # `heading` carries the accent <span>; the tab title is plain text, and
+    # page_title() escapes it, so the tag would show literally in the tab.
+    title = heading.replace("<span>", "").replace("</span>", "")
+    return _shell(title, f"""
   <div class="page-top">
     <h1>{heading}</h1>
     <a href="{back}" class="btn btn-ghost">&#8592; Back</a>

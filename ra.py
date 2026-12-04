@@ -5063,7 +5063,7 @@ def print_ra(id: str):
 {DS.bank_block(f"Please quote tax invoice no. <b>{_esc(tax_inv_ref)}</b> "
                f"and RA{_esc(bill.get('ra_no'))} on the remittance advice.")}
 
-{DS.sig_block(_esc(bill.get("company_branch")), _esc(bill.get("auth_signatory")))}
+{DS.sig_block(_esc(B.branch_of(bill.get("company_branch"))), _esc(bill.get("auth_signatory")))}
 
 {DS.sheet_close()}
 

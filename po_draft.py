@@ -592,7 +592,7 @@ def _document_html(po: dict) -> str:
   </div>
   {note_html}
 
-{DS.sig_block(P.esc(po.get("company_branch")), P.esc(po.get("auth_signatory")),
+{DS.sig_block(P.esc(B.branch_of(po.get("company_branch"))), P.esc(po.get("auth_signatory")),
               computer_generated=True)}
 
 {DS.sheet_close()}

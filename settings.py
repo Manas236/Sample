@@ -182,6 +182,38 @@ def save_logo(rec: dict) -> None:
 
 
 # =============================================================================
+# CLIENT BRANDING — its own record, read by branding.apply_client_branding()
+# =============================================================================
+# 4 December 2026. A runtime overlay on the company NAME and LOGO only (see
+# branding.py section 3b), switched at /settings/branding. Its own record, so the
+# "company" and "logo" records — the configuration — are never written by it,
+# and switching it off is exactly the configuration again. A settings row like
+# every other: no table, no migration; db.sync() persists it on the request
+# that saves it, and an existing database simply has no row (= OFF).
+#
+# Record shape (STORE["settings"]["client_branding"])::
+#
+#     on          bool
+#     name        str, 1-60 characters (required to switch on)
+#     logo        {} or logo.encode_client()'s record: doc / nav / favicon / kind
+#     updated_at  "YYYY-MM-DD HH:MM:SS"
+#     updated_by  uid
+CLIENT_BRANDING_RECORD = "client_branding"
+CLIENT_NAME_MAX = 60
+
+
+def load_client_branding() -> dict:
+    """The stored client-branding record, or {} (= switched off, no name)."""
+    return STORE["settings"].get(CLIENT_BRANDING_RECORD) or {}
+
+
+def save_client_branding(rec: dict) -> None:
+    """Store the record and apply it — effective on the very next render."""
+    STORE["settings"][CLIENT_BRANDING_RECORD] = rec
+    B.apply_client_branding(rec)
+
+
+# =============================================================================
 # ACCESS — the username domain a renamed login must carry
 # =============================================================================
 #
@@ -1139,6 +1171,16 @@ def edit_settings():
         </div>
       </div>
 
+      <div class="form-section">
+        <div class="section-title">Client Branding</div>
+        <p class="fld-hint" style="margin:-.5rem 0 1rem;">
+          Show another company&rsquo;s name and logo across the app and on every
+          printed document, without changing the details on this page.
+          Currently <b>{"ON &mdash; " + P.esc(B.CLIENT_BRANDING["name"]) if B.client_branding_on() else "OFF"}</b>.
+        </p>
+        <a href="{url_for("settings.client_branding")}" class="btn btn-ghost">Client branding &#8594;</a>
+      </div>
+
       <form method="POST" action="{url_for("settings.edit_settings")}"
             enctype="multipart/form-data">
 
@@ -1158,14 +1200,14 @@ def edit_settings():
           <div class="fg2">
             <div class="form-group">
               <label>Current logo</label>
-              <div class="logo-now">{B.logo_img(56, doc=True) or '<span class="fld-hint">No logo &mdash; the name prints in text.</span>'}</div>
+              <div class="logo-now">{B.configured_logo_img(56) or '<span class="fld-hint">No logo &mdash; the name prints in text.</span>'}</div>
             </div>
             <div class="form-group">
               <label for="logo_file">Upload a new logo</label>
               <input type="file" id="logo_file" name="logo_file"
                      accept="image/png,image/jpeg,image/webp"/>
               {('<label class="logo-rm"><input type="checkbox" name="logo_remove" value="1"/> '
-                'Remove the current logo</label>') if B.has_logo() else ''}
+                'Remove the current logo</label>') if B.has_configured_logo() else ''}
             </div>
           </div>
         </div>
@@ -1476,6 +1518,122 @@ def terms_library():
     <div class="set-actions">
       <button type="submit" class="btn">Save library</button>
       <a href="{url_for('settings.edit_settings')}" class="btn btn-ghost">Back to settings</a>
+    </div>
+  </form>
+</main></body></html>""")
+
+
+# =============================================================================
+# /settings/branding — the client-branding switch (4 December 2026)
+# =============================================================================
+@settings_bp.route("/branding", methods=["GET", "POST"])
+def client_branding():
+    """
+    "Use client branding": a company name and a logo that replace the
+    configured ones everywhere, at runtime. Gated by `settings.edit` in
+    auth.ROUTE_PERMISSIONS (Owner and Director — the admin tier); every other
+    role is refused with a 403 on GET and on POST alike.
+    """
+    import auth
+    import brandlogo as BL
+
+    rec = load_client_branding()
+    error = ""
+    form_on = bool(rec.get("on"))
+    form_name = str(rec.get("name") or "")
+
+    if request.method == "POST":
+        form_on = bool(request.form.get("cb_on"))
+        form_name = " ".join((request.form.get("cb_name") or "").split())
+        logo_rec = dict(rec.get("logo") or {})
+        upload = request.files.get("cb_logo")
+        if form_on and not form_name:
+            error = "Type the client's company name before switching client branding on."
+        elif len(form_name) > CLIENT_NAME_MAX:
+            error = f"Company name: keep it to {CLIENT_NAME_MAX} characters."
+        elif upload is not None and (upload.filename or "").strip():
+            enc, error = BL.encode_client(upload)
+            if enc:
+                logo_rec = enc
+        elif request.form.get("cb_logo_remove"):
+            logo_rec = {}
+        if not error:
+            save_client_branding({
+                "on": form_on, "name": form_name, "logo": logo_rec,
+                "updated_at": _date.today().isoformat(),
+                "updated_by": (auth.current_user() or {}).get("id", "")})
+            state = f"ON \u2014 {form_name}" if form_on else "OFF"
+            return redirect(url_for("settings.client_branding",
+                                    msg=f"Client branding saved: {state}.", type="success"))
+
+    cur_logo = rec.get("logo") or {}
+    preview_src = cur_logo.get("doc") if B._client_logo_value(cur_logo, "doc") else ""
+    preview = (f'<img src="{preview_src}" alt="Client logo" width="72" height="72" '
+               f'style="width:72px;height:72px;object-fit:contain;display:block;"/>'
+               if preview_src else
+               '<span class="fld-hint">No client logo &mdash; the client name prints '
+               'in text, and the company logo is NOT used.</span>')
+    msg = request.args.get("msg", "")
+    kind = "success" if request.args.get("type") == "success" else "error"
+    alert = ""
+    if error:
+        alert = f'<div class="alert alert-error">&#10007; {P.esc(error)}</div>'
+    elif msg:
+        alert = f'<div class="alert alert-{kind}">{P.esc(msg)}</div>'
+    configured = P.esc(B._BASE["COMPANY_NAME"]) or "(not set)"
+
+    return _page(f"""<!DOCTYPE html><html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>{B.page_title("Client branding")}</title>
+  {B.HEAD_ICON}
+  {BASE_STYLES}{QUOTATION_STYLES}{SETTINGS_STYLES}
+</head>
+<body>
+{_nav()}
+<main>
+  <div class="page-top"><h1>Client <span>Branding</span></h1>
+    <a href="{url_for('settings.edit_settings')}" class="btn btn-ghost">&#8592; Settings</a></div>
+  {alert}
+  <form method="POST" action="{url_for('settings.client_branding')}"
+        enctype="multipart/form-data" class="card">
+    <p class="fld-hint">While this is <b>on</b>, the name and logo below replace
+      <b>{configured}</b> and its logo in the top bar, the sign-in page, browser
+      tabs, the dashboard, footers, the public page and on every printed
+      document &mdash; immediately, with no restart. Switch it off and
+      everything is exactly as configured on the Settings page; nothing there is
+      changed by this page. The legal name, address, GSTIN, PAN, phone and bank
+      details on documents stay the configured company&rsquo;s.</p>
+    <div class="form-section">
+      <label class="logo-rm" style="font-size:1rem;">
+        <input type="checkbox" name="cb_on" value="1"{" checked" if form_on else ""}/>
+        <b>Use client branding</b></label>
+    </div>
+    <div class="fg2">
+      <div class="form-group">
+        <label for="cb_name">Company name <span class="fld-hint">(required to switch on)</span></label>
+        <input type="text" id="cb_name" name="cb_name" maxlength="{CLIENT_NAME_MAX}"
+               value="{P.esc(form_name)}" placeholder="e.g. Example Renewables"/>
+      </div>
+      <div class="form-group">
+        <label>Current client logo</label>
+        <div class="logo-now">{preview}</div>
+      </div>
+      <div class="form-group">
+        <label for="cb_logo">Upload a logo</label>
+        <input type="file" id="cb_logo" name="cb_logo"
+               accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml"/>
+        <p class="fld-hint">PNG, JPEG, WebP or SVG, up to 2&nbsp;MB. Rasters are
+          re-encoded to PNG; an SVG with scripts or external links is refused.
+          Keep SVGs small &mdash; they are embedded in every page as uploaded.</p>
+        {('<label class="logo-rm"><input type="checkbox" name="cb_logo_remove" value="1"/> '
+          'Remove the client logo</label>') if preview_src else ''}
+      </div>
+    </div>
+    <div class="set-actions">
+      <button type="submit" class="btn">Save client branding</button>
+      <a href="{url_for('settings.edit_settings')}" class="btn btn-ghost">Cancel</a>
     </div>
   </form>
 </main></body></html>""")

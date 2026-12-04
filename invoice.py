@@ -1247,7 +1247,7 @@ def view_invoice(id: str):
         for i, t in enumerate(_build_ti_terms(ti))
     )
 
-    comp_br   = P.esc(ti.get("company_branch")) or P.esc(B.COMPANY_NAME)
+    comp_br   = P.esc(B.branch_of(ti.get("company_branch"))) or P.esc(B.COMPANY_NAME)
     signatory = P.esc(ti.get("auth_signatory")) or P.esc(B.COMPANY_SIGNATORY)
 
     # ── One complete sheet per copy ───────────────────────────────────────
