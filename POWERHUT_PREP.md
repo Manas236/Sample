@@ -155,7 +155,7 @@ random line IDs that form mints on every render.
   credit and is pinned by `tests/test_landing.py`. It was kept.
 - Code comments that mention hydrant/sprinkler (in `sheetimport.py` and
   `purchase.py`) describe generic workbook shapes and never render.
-  **No "Samruddhi", fire-safety UI text, client names, GSTINs, phones or
+  **No original-client name, fire-safety UI text, client names, GSTINs, phones or
   e-mails were found in any rendered page** (all 253 owner pages scanned; every
   e-mail is `*.example`, and every GSTIN uses a zero serial).
 - **ABOUT.md (782 KB, 12,000 lines) was not read end to end**, despite
