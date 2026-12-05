@@ -1068,9 +1068,12 @@ GOLD_PICK_BOQ = "gold-pick"
 #     block. It is loaded in po_draft.py's shared head, which this form
 #     shares; the picker itself did not change.
 # was b0897c22f492ab0c / 66653 before the Product Inquiry rename (27 Nov 2026)
-PICK_WHOLE = "0f60880679e693b5"
-PICK_LEN = 66658
-PICK_BLOCKS = {"head":    "c6136cfcebcbf772",   # was 2404db0809a336a1; was b07f3fb758299248; was af77ecc07bfca6ff,
+# was 0f60880679e693b5 / 66658 before the Stores module (5 Dec 2026)
+#     ⚠ **`head` ALONE moved** (+301 bytes): the sidebar gained the "Stores"
+#     entry and its icon. The picker and the nine printed documents did not.
+PICK_WHOLE = "0bf64b51a9208e48"
+PICK_LEN = 66959
+PICK_BLOCKS = {"head":    "52e86f156287d292",   # was c6136cfcebcbf772; was 2404db0809a336a1; was b07f3fb758299248; was af77ecc07bfca6ff,
                                                 # was 8bf28275fa127606,
                                                 # was 2bf1b714db890d61,
                                                 # was 04f4809335b2c9e8
