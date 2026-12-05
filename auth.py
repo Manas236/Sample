@@ -502,6 +502,18 @@ PERMISSIONS = {
     "address.edit":          ("Edit an address",                          "Library"),
     "address.delete":        ("Delete an address",                        "Library"),
 
+    # Stores (5 December 2026) — daily material tracking, stock.py. Store work
+    # (receive, issue, return, the master and the BOQ mapping) is split from site
+    # work (logging consumption) and from correcting an entry by reversal, so an
+    # Owner can give a store keeper or a site engineer exactly their half with
+    # checkboxes. The starting grants are below each builtin role.
+    "stock.view":            ("View stock, movements and stock reports",  "Stores"),
+    "stock.manage":          ("Maintain the material master and BOQ mapping", "Stores"),
+    "stock.inward":          ("Receive material into the store",          "Stores"),
+    "stock.issue":           ("Issue material to a project, and returns", "Stores"),
+    "stock.consume":         ("Log material consumed at a project",       "Stores"),
+    "stock.reverse":         ("Correct a stock entry by reversing it",    "Stores"),
+
     "settings.edit":         ("Edit company identity and bank details",   "Administration"),
     "admin.users":           ("Create, edit and deactivate users",        "Administration"),
     "admin.roles":           ("Define what a role means",                 "Administration"),
@@ -512,7 +524,7 @@ PERMISSIONS = {
 # PERMISSIONS and forgotten here still renders — `_permission_groups()` appends
 # the stragglers rather than dropping them.
 GROUP_ORDER = ["General", "BOQ chain", "RA billing", "Money in", "Quotation chain",
-               "Buy side", "Dispatch", "Employee costs", "Projects", "Library",
+               "Buy side", "Dispatch", "Stores", "Employee costs", "Projects", "Library",
                "Administration"]
 
 # The Owner tier (B3) is exactly "holds `admin.roles`" — the right to change
@@ -909,6 +921,28 @@ ROUTE_PERMISSIONS = {
     # so the stricter of the two is right for both. The ordinary case this
     # registry's fourth caveat describes, not the `/projects/view/<id>`
     # exception.
+    # ── Stores (stock.py, 5 December 2026) ───────────────────────────────────
+    # Every POST here writes, and each carries a write permission; the GET-only
+    # pages (overview, registers, reports and their Excel exports) carry
+    # `stock.view`.
+    "stock.overview":              "stock.view",
+    "stock.list_items":            "stock.view",
+    "stock.new_item":              "stock.manage",
+    "stock.edit_item":             "stock.manage",
+    "stock.receive_material":      "stock.inward",
+    "stock.inward_upload":         "stock.inward",
+    "stock.inward_template":       "stock.inward",
+    "stock.issue_material":        "stock.issue",
+    "stock.return_to_store":       "stock.issue",
+    "stock.log_consumption":       "stock.consume",
+    "stock.list_moves":            "stock.view",
+    "stock.view_move":             "stock.view",
+    "stock.reverse_move":          "stock.reverse",
+    "stock.ledger_report":         "stock.view",
+    "stock.consumption_report":    "stock.view",
+    "stock.low_report":            "stock.view",
+    "stock.project_view":          "stock.view",
+    "stock.map_boq":               "stock.manage",
     "attendance.list_attendance":  "attendance.view",
     "attendance.mark_attendance":  "attendance.create",
     "attendance.edit_attendance":  "attendance.edit",
@@ -1082,6 +1116,10 @@ _OPERATIONS = [
     "spec.view", "spec.create", "spec.edit",
     "product.view", "address.view", "address.create", "address.edit",
     "client.view", "receipt.view",
+    # Stores. Operations run the store AND the site, so both halves and the
+    # reversal that corrects either are here (and so on the Director too).
+    "stock.view", "stock.manage", "stock.inward", "stock.issue", "stock.consume",
+    "stock.reverse",
 ]
 
 BUILTIN_ROLES = {
@@ -1190,6 +1228,10 @@ BUILTIN_ROLES = {
         ["dashboard.view", "purchase.view", "purchase.create", "purchase.edit",
          "po.view", "po.create", "po.edit", "po.delete", "po.print",
          "dc.view", "dc.create", "dc.edit", "dc.print",
+         # Stores: the store half. Purchase receives what it bought and issues
+         # it out, as it already raises the challan; it does not log site
+         # consumption and does not reverse entries.
+         "stock.view", "stock.manage", "stock.inward", "stock.issue",
          "boq.view", "product.view", "spec.view",
          "address.view", "address.create", "address.edit", "project.view"],
     ),
@@ -1198,6 +1240,8 @@ BUILTIN_ROLES = {
         ["dashboard.view", "receipt.view", "receipt.create", "receipt.edit",
          "receipt.delete", "client.view", "invoice.view", "proforma.view",
          "ra.view", "ra.print", "purchase.view", "boq.view", "project.view",
+         # Stores: read-only, for stock valuation and consumption cost.
+         "stock.view",
          # C2, on `ra.view` / `ra.print`'s terms — see the Sales Manager note.
          "measurement.view", "measurement.print"],
     ),

@@ -29,6 +29,19 @@ Takes a dated backup first with `tools/backup_db.py` (the SQL dump and the
 attachments archive, into `backups/`, which is gitignored), and only then
 DROPs and CREATEs `qms_demo`. A failed backup stops it before the drop.
 
+STORES (material tracking, 5 December 2026)
+-------------------------------------------
+`material_seed.py` adds the Stores module's demo data: the material master,
+two more projects with their BOQs, the BOQ line mappings and about sixty days
+of movements ending today. On a fresh seed it runs straight after the solar
+demo. On a database that ALREADY holds the solar demo but no materials it runs
+on its own, as a TOP-UP, and touches nothing that is there. A database with
+part of the material data (a seed stopped half way) is refused: use --reset.
+It needs the seed users to hold the new `stock.*` permissions; a database
+created before them gets them with
+`python tools/reconcile_role_permissions.py --only stock. --write`, and the
+tool refuses, saying so, until that has run.
+
 Logins: one per built-in role, with the DEMO passwords listed in RUN_LOCAL.md.
 They are public in this branch's history, so this database must never be
 reachable by anyone else.
@@ -78,6 +91,30 @@ def _reset(db, SS) -> int:
     return 0
 
 
+def _client_as_owner(A, auth, SS):
+    owner = auth.find_user(SS.USERS[0][0])
+    A.app.config["TESTING"] = False
+    client = A.app.test_client()
+    with client.session_transaction() as sess:
+        sess[auth.SESSION_KEY] = owner["id"]
+    return client
+
+
+def _materials(A, auth, db, STORE, SS, MS) -> int:
+    """Add the Stores demo data. Returns an exit code."""
+    problems = MS.permission_problems(auth)
+    if problems:
+        print("REFUSED: the seed users cannot post stock movements yet ("
+              + "; ".join(problems) + "). Grant the new Stores permissions first:\n"
+              "  python tools/reconcile_role_permissions.py --only stock. --write")
+        return 2
+    ids = MS.build(_client_as_owner(A, auth, SS), STORE, auth)
+    db.sync(STORE)
+    print(f"  Stores: {len(ids['items'])} materials, {ids['moves']} movements over 60 days "
+          f"ending today, {len(MS.LOW_AT_END)} items below reorder level.")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--check", action="store_true", help="report and exit")
@@ -123,6 +160,19 @@ def main(argv=None) -> int:
         print(name_refusal)
         return 2
 
+    import material_seed as MS
+    if SS.is_seeded(STORE) and MS.state(STORE) == "partial":
+        print("REFUSED: the Stores demo data is only partly there (a seed that stopped "
+              "half way, or materials with the demo's codes entered by hand). Nothing "
+              "added. Use --reset to back up and start again.")
+        return 3
+    if SS.is_seeded(STORE) and MS.state(STORE) == "absent":
+        if args.check:
+            print(f"{db.CONFIG['name']} holds the solar demo without the Stores data: "
+                  f"a top-up may run.")
+            return 0
+        print(f"Top-up: adding the Stores demo data to {db.CONFIG['name']}.")
+        return _materials(A, auth, db, STORE, SS, MS)
     if SS.is_seeded(STORE):
         _print_counts(f"Already seeded: {db.CONFIG['name']} holds the solar demo "
                       f"({SS.COMPANY['COMPANY_LEGAL']}). Nothing added. Records:",
@@ -142,13 +192,11 @@ def main(argv=None) -> int:
 
     auth.ensure_builtin_roles()
     SS.create_users(auth)
-    owner = auth.find_user(SS.USERS[0][0])
-    A.app.config["TESTING"] = False
-    client = A.app.test_client()
-    with client.session_transaction() as sess:
-        sess[auth.SESSION_KEY] = owner["id"]
-    ids = SS.build(client, STORE)
+    ids = SS.build(_client_as_owner(A, auth, SS), STORE)
     db.sync(STORE)
+    rc = _materials(A, auth, db, STORE, SS, MS)
+    if rc:
+        return rc
 
     _print_counts(f"Seeded {db.CONFIG['name']} with the solar demo "
                   f"({SS.COMPANY['COMPANY_LEGAL']}, demo data). Records:",

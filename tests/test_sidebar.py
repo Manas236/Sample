@@ -138,6 +138,7 @@ def test_action_labels_are_written_out_and_never_derived():
         "boq":        "New BOQ",
         "ra":         "New RA bill",
         "receipt":    "Record a payment",
+        "stock":      "Log consumption",
         "purchase":   "New purchase order",
         "charge":     "New expense",
         "attendance": "Mark attendance",

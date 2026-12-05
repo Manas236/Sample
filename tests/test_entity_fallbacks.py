@@ -91,6 +91,7 @@ SKIP = {
     "/attachment/charge/download/<id>":  "returns file bytes, not HTML",
     "/attachment/receipt/view/<id>":     "returns file bytes, not HTML",
     "/attachment/receipt/download/<id>": "returns file bytes, not HTML",
+    "/stock/inward/template":            "returns an .xlsx file, not HTML",
     # ── GSTIN auto-fill, 29 September 2026 ──────────────────────────────────
     #
     # ⚠ **Same reason as B8's, and only that reason.** These answer the GST
@@ -445,8 +446,27 @@ def populated(client):
         _wb, "fixture-import.xlsx", conftest.ensure_test_user()["id"])
     assert _imp_known, "the fixture import did not take the known-layout path"
 
+    # Stores (5 Dec 2026): one material with a receipt, an issue to proj-1 and
+    # a consumption, so every Stores page renders rows rather than an empty state.
+    import datetime as _dt
+    _today = _dt.date.today().isoformat()
+    assert client.post("/stock/items/new", data={
+        "code": "FIX-1", "name": "Fixture material", "category": "Other", "unit": "Nos",
+        "reorder_level": "50", "active": "1"}).status_code == 302
+    stk_item = next(iter(STORE["stock_items"]))
+    for url, form in (("/stock/inward", {"qty": "10", "rate": "5", "supplier": "Fixture supplier"}),
+                      ("/stock/issue", {"qty": "4", "project_id": "proj-1"}),
+                      ("/stock/consume", {"qty": "1", "project_id": "proj-1"})):
+        assert client.post(url, data=dict(form, item_id=stk_item, date=_today)).status_code == 302
+    stk_move = max(STORE["stock_moves"].values(), key=lambda m: m["seq"])["id"]
+
     yield {
         "ids": {
+            "/stock/items/edit/<id>": stk_item,
+            "/stock/move/<id>":       stk_move,
+            "/stock/reverse/<id>":    stk_move,
+            "/stock/project/<pid>":   "proj-1",
+            "/stock/boq/<bid>/map":   demo_boq_id(),
             "/address/delete/<id>": next(iter(STORE["addresses"])),
             "/address/edit/<id>":   next(iter(STORE["addresses"])),
             "/address/view/<id>":   next(iter(STORE["addresses"])),

@@ -77,6 +77,9 @@ NO_CHROME = {
     # edit form's twin takes an id and is outside this sweep already.
     "/address/gst/captcha": "not a page: a CAPTCHA image or JSON for the "
                             "address form's script",
+    # Stores (5 December 2026). Not a page: the inward upload template, an
+    # .xlsx download. Every other Stores route is an ordinary screen page.
+    "/stock/inward/template": "not a page: an .xlsx download",
 }
 
 # The screen routes the last three passes added. Listed explicitly as well as

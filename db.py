@@ -78,6 +78,7 @@ COLLECTIONS = ("products", "quotations", "proformas", "invoices", "purchases", "
                "projects",
                "charges", "employees", "attendance", "attachments",
                "boq_imports", "import_layouts",
+               "stock_items", "stock_moves", "boq_item_maps",
                "addresses", "gst_cache", "settings", "users", "roles")
 
 # The one seed flag left (`_settings_seeded`, the genuine-default charge heads)
@@ -267,6 +268,9 @@ LABELS = {
     "attachments": "attached documents",
     "boq_imports": "Excel imports in progress",
     "import_layouts": "remembered Excel layouts",
+    "stock_items": "the material master",
+    "stock_moves": "stock movements",
+    "boq_item_maps": "BOQ line to material mappings",
     "addresses":  "addresses",
     "gst_cache":  "fetched GSTIN details",
     "settings":   "company settings",
