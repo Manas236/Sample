@@ -80,6 +80,10 @@ NO_CHROME = {
     # Stores (5 December 2026). Not a page: the inward upload template, an
     # .xlsx download. Every other Stores route is an ordinary screen page.
     "/stock/inward/template": "not a page: an .xlsx download",
+    # One-click demo login (5 December 2026). Not a page: "Switch role" in a
+    # demo-picker session redirects to the picker, and any other session gets
+    # a plain 404. The picker itself is logged out, like /login.
+    "/demo/switch": "not a page: a redirect to the demo picker, 404 otherwise",
 }
 
 # The screen routes the last three passes added. Listed explicitly as well as

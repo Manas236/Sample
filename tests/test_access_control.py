@@ -180,9 +180,16 @@ def test_the_public_endpoints_are_the_four_we_meant(anon_client):
     the fourth, widened deliberately with the white-label product. It reads
     only the identity and the landing text published on /settings
     (`test_import_directions.py` holds what it may import).
+
+    5 December 2026: `quicklogin.picker` — the one-click demo picker at
+    /demo/<token> — is the fifth. It answers a plain 404 unless
+    DEMO_QUICK_LOGIN is on (code default OFF) and the URL carries
+    DEMO_LOGIN_TOKEN, and signs in only through `auth.login_user()` as an
+    existing user (tests/test_quick_login.py).
     """
     public = sorted(e for e, p in auth.ROUTE_PERMISSIONS.items() if p == auth.PUBLIC)
-    assert public == ["auth.login", "auth.setup", "landing.index", "static"]
+    assert public == ["auth.login", "auth.setup", "landing.index",
+                      "quicklogin.picker", "static"]
 
 
 def test_the_login_page_is_actually_reachable_anonymously(anon_client):

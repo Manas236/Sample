@@ -71,6 +71,7 @@ from address import address_bp   # Standalone address book
 from settings import settings_bp, ensure_default_settings, load_saved, load_logo, load_client_branding  # Company identity & bank details
 from landing import landing_bp   # The PUBLIC landing page at /welcome, built
                                  # from /settings. Imports settings, never auth.
+from quicklogin import quicklogin_bp  # /demo/<token> one-click role login; OFF unless DEMO_QUICK_LOGIN
 import auth                      # Identity, roles and the default-deny gate.
 from auth import auth_bp         # Imports nothing that prints, so it may be
                                  # imported anywhere — see auth.py's header.
@@ -203,6 +204,7 @@ app.register_blueprint(attachment_bp)         # Mounted at /attachment — CC-2 
 app.register_blueprint(address_bp)            # Mounted at /address
 app.register_blueprint(settings_bp)           # Mounted at /settings
 app.register_blueprint(landing_bp)            # Mounted at /welcome — PUBLIC
+app.register_blueprint(quicklogin_bp)         # Mounted at /demo — PUBLIC but token-guarded, 404 unless DEMO_QUICK_LOGIN
 app.register_blueprint(auth_bp)               # Mounted at / — /login, /setup,
                                               # /account, /users, /roles.
 

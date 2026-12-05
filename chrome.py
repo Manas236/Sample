@@ -518,13 +518,26 @@ def _user_chip() -> str:
     else:
         avatar = f'<span class="nu-avatar">{P.esc(initials)}</span>'
 
+    # 5 December 2026 — a session opened from the demo picker (quicklogin.py)
+    # says so, and offers the way back to the picker. INLINE styles for the
+    # reason the photo above gives: an ordinary session's chip, and so every
+    # page golden, is byte-identical to what it was.
+    demo = ""
+    if auth.is_quick_session():
+        demo = (f'\n          <span style="font-size:.68rem;font-weight:700;'
+                f'letter-spacing:.04em;text-transform:uppercase;color:#92400e;'
+                f'background:#fef3c7;border:1px solid #fcd34d;border-radius:999px;'
+                f'padding:.1rem .5rem;white-space:nowrap;">Demo session</span>'
+                f'\n          <a class="nu-out" href="{url_for("quicklogin.switch")}">'
+                f'Switch role</a>')
+
     return f"""{USER_CHIP_STYLES}
         <div class="nav-user">
           <a class="nu-who" href="{url_for('auth.account')}"
              title="My account &mdash; {P.esc(name)}">
             {avatar}
             <span class="nu-name">{P.esc(name)}</span>
-          </a>
+          </a>{demo}
           <a class="nu-out" href="{url_for('auth.logout')}">Sign out</a>
         </div>"""
 

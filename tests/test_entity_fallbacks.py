@@ -92,6 +92,13 @@ SKIP = {
     "/attachment/receipt/view/<id>":     "returns file bytes, not HTML",
     "/attachment/receipt/download/<id>": "returns file bytes, not HTML",
     "/stock/inward/template":            "returns an .xlsx file, not HTML",
+    # One-click demo login (5 December 2026): OFF here, so a plain 404. Its
+    # escaping is swept with the feature ON in tests/test_quick_login.py.
+    "/demo/":                            "demo picker: 404 unless switched on; "
+                                         "swept in test_quick_login.py",
+    "/demo/<path:token>":                "same",
+    "/demo/switch":                      "not a page: redirects a demo-picker "
+                                         "session to the picker, 404 otherwise",
     # ── GSTIN auto-fill, 29 September 2026 ──────────────────────────────────
     #
     # ⚠ **Same reason as B8's, and only that reason.** These answer the GST

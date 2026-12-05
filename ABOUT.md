@@ -2163,6 +2163,47 @@ no Phase 3 item's state changed.
 - **Seed** (demo branch): `material_seed.py` through `tools/seed_demo.py`,
   fresh or as a top-up; idempotent; refuses a half-built state.
 
+### 2q. `quicklogin.py`: one-click role login for a demo box (5 December 2026)
+
+A picker at `GET /demo/<token>` with one card per role; a card is a POST to
+the same URL that signs the visitor in as **that role's existing demo user**
+through `auth.login_user()`, the call `/login` makes after the password
+check. The session is an ordinary one (same user, roles, permissions and
+gate). No user, role or permission is created or granted anywhere in it.
+
+- **Off by default, in code.** `DEMO_QUICK_LOGIN` (`auth.quick_login_on()`)
+  and `DEMO_LOGIN_TOKEN` (32+ URL-safe characters, else treated as unset), both
+  read from the environment on every request. Off, a wrong token, a missing
+  token or any other path under `/demo/` answers a **plain 404** built from
+  `werkzeug.exceptions.NotFound` (not `abort(404)`, which `app.py`'s handler
+  turns into a redirect). The token is compared with `hmac.compare_digest`.
+- **Which roles.** `DEMO_QUICK_LOGIN_ROLES`, comma-separated ids, slugs or
+  names; unset means every role except the Owner tier (a role holding
+  `admin.roles`). A role gets a card only if an active user holds exactly that
+  one role (the earliest created). `quicklogin.ROLE_LINES` is the one-line
+  description per builtin role.
+- **What a picker session cannot do** lives in `auth.py`, beside `_gate()`:
+  the session carries `auth.QUICK_LOGIN_KEY`; `QUICK_LOGIN_BLOCKED` (`/users*`,
+  `/roles*`) is refused in `_gate()` and hidden by `can_reach()`; `/account`
+  refuses the password change and does not draw the form. Switching
+  `DEMO_QUICK_LOGIN` off signs such a session out on its next request. A
+  password session is untouched by all of it (`/account` is byte-identical).
+- **Shell.** In a picker session only, the user chip adds a "Demo session"
+  label and a "Switch role" link to `GET /demo/switch` (AUTHENTICATED; 404 for
+  any other session), which redirects to the picker so the token is never in a
+  page's HTML. Inline styles, so no screen golden moved. The picker is a
+  logged-out page on `auth._standalone()`, so it follows the branding toggle.
+- **Registry.** `quicklogin.picker` is the fifth PUBLIC endpoint
+  (`tests/test_access_control.py` pins the set); `quicklogin.switch` is
+  AUTHENTICATED. No permission minted.
+- **Snapshot and reset**: `tools/demo_snapshot.py save | reset | status`, CLI
+  only. A mysqldump, an attachments zip and a manifest in `DEMO_SNAPSHOT_DIR`
+  (default `~/qms-demo-snapshots`, refused inside the checkout), 0700/0600.
+  `reset` refuses with no snapshot or a sha256 mismatch, and while the app holds
+  its single-worker lock; it drops every table, loads the dump, replaces the
+  attachment store and checks row counts against the manifest.
+- **Tests**: `tests/test_quick_login.py`, `tests/test_demo_snapshot.py`.
+
 ---
 
 ## 3. Data model
@@ -12126,6 +12167,17 @@ B7. **A draft PO carries no total, and that is deliberate.** Its rates are blank
     thousands; and there is no physical stock count or adjustment kind yet (a
     count difference is entered today as a consumption or a receipt with a
     remark).
+
+54. 🟡 **One-click demo login is a shared door** (5 December 2026, §2q).
+    Anybody holding the `/demo/<token>` link is signed in, and every visitor
+    shares the same demo accounts. What a picker session may do is exactly what
+    the role may do, bar user/role management and the password: a Director
+    session can still edit `/settings` (company identity, bank details) and
+    delete records the role may delete, and a profile photo can still be
+    changed on `/account`. The defence is the data (fictional, reset from the
+    golden snapshot) and nginx's rate limit on `/demo/`, not the session.
+    Keep it on a demo box only.
+
 
 
 ## 8. Stale docs — do not trust these two files

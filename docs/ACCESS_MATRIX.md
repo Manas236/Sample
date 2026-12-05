@@ -6,7 +6,7 @@
 > `auth.BUILTIN_ROLES`. Regenerate it after any change to a role:
 > `python tools/dump_access_matrix.py`.
 
-**7 roles · 90 permissions · 161 classified endpoints.**
+**7 roles · 90 permissions · 163 classified endpoints.**
 
 ---
 
@@ -443,8 +443,8 @@ Read off the live route registry, so it cannot drift from what the application a
 
 Two endpoint classes carry no permission at all:
 
-- **Reachable with no account at all:** `auth.login`, `auth.setup`, `landing.index`, `static`. `auth.setup` is public only while no user exists and refuses — GET and POST both — the moment one does.
-- **Any signed-in user, no permission needed:** `auth.account`, `auth.logout`.
+- **Reachable with no account at all:** `auth.login`, `auth.setup`, `landing.index`, `quicklogin.picker`, `static`. `auth.setup` is public only while no user exists and refuses — GET and POST both — the moment one does.
+- **Any signed-in user, no permission needed:** `auth.account`, `auth.logout`, `quicklogin.switch`.
 
 **Hidden modules — `auth.HIDDEN_BLUEPRINTS = ['product']`.** These endpoints are classified as shown above and are **refused to everybody, an Owner included**, until the module is switched back on: `product.add_product`, `product.delete_product`, `product.list_products`, `product.view_product`. The permissions that gate them (`⊘` in the grid) are held exactly as they were and grant nothing while the module is hidden.
 

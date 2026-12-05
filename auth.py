@@ -721,6 +721,11 @@ ROUTE_PERMISSIONS = {
     # The company's public page, built from /settings. It reads no session and
     # names nothing internal — see landing.py's header.
     "landing.index":              PUBLIC,
+    # One-click demo login (quicklogin.py). PUBLIC because the visitor has no
+    # session yet; the view itself answers 404 unless DEMO_QUICK_LOGIN is on
+    # AND the URL carries the DEMO_LOGIN_TOKEN, and it signs in only through
+    # login_user() as an existing user, so no permission is skipped.
+    "quicklogin.picker":          PUBLIC,
     # Flask registers this whether or not a /static folder exists. This app has
     # none — every asset is a base64 data URI (ABOUT.md §1) — so the rule
     # resolves to a 404, and gating it would only turn that 404 into a redirect.
@@ -729,6 +734,8 @@ ROUTE_PERMISSIONS = {
     # ── Any logged-in user ───────────────────────────────────────────────────
     "auth.logout":                AUTHENTICATED,
     "auth.account":               AUTHENTICATED,
+    # "Switch role" in a demo-picker session; 404 for any other session.
+    "quicklogin.switch":          AUTHENTICATED,
 
     # ── Administration ───────────────────────────────────────────────────────
     "auth.list_users":            "admin.users",
@@ -1741,6 +1748,49 @@ def logout_user() -> None:
 
 
 # =============================================================================
+# ONE-CLICK DEMO LOGIN — the session half (5 December 2026)
+# =============================================================================
+# `quicklogin.py` owns the picker at /demo/<token>, the token and the role
+# list. It signs a visitor in through `login_user()` above, exactly as /login
+# does, and then sets ONE extra key on the session. Everything else about the
+# session is ordinary: the same user record, the same roles, the same
+# permissions, the same gate. There is no permission shortcut anywhere.
+#
+# What the key changes is below, and it only ever TAKES AWAY:
+#   * QUICK_LOGIN_BLOCKED endpoints are refused, in `_gate()` and mirrored in
+#     `can_reach()` so the nav does not offer them;
+#   * `/account` will not change the password (the shared demo accounts are
+#     used by everybody holding the link);
+#   * with DEMO_QUICK_LOGIN switched off, a session that came in through the
+#     picker is signed out on its next request, so turning the flag off ends
+#     every demo session rather than leaving them running.
+# These live here, not in quicklogin.py, because `_gate()` lives here and
+# auth.py may import nothing that prints (tests/test_import_directions.py).
+
+QUICK_LOGIN_KEY = "demo_quick_login"
+
+# User and role management. A Director holds `admin.users`; in a demo session
+# that would let any visitor with the link reset the other demo accounts.
+QUICK_LOGIN_BLOCKED = frozenset({
+    "auth.list_users", "auth.create_user", "auth.edit_user",
+    "auth.deactivate_user", "auth.activate_user",
+    "auth.list_roles", "auth.create_role", "auth.edit_role",
+})
+
+
+def quick_login_on() -> bool:
+    """`DEMO_QUICK_LOGIN` in the environment. Code default: OFF."""
+    return (os.getenv("DEMO_QUICK_LOGIN") or "").strip().lower() in (
+        "1", "true", "yes", "on")
+
+
+def is_quick_session() -> bool:
+    """True when this request's session came in through the demo picker."""
+    from flask import has_request_context
+    return has_request_context() and bool(session.get(QUICK_LOGIN_KEY))
+
+
+# =============================================================================
 # THE REFUSAL LOG
 # =============================================================================
 # Every refusal is recorded with who, what and which permission was wanted.
@@ -1852,6 +1902,19 @@ def _gate():
         _log_refusal(None, endpoint, required, "no session")
         return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
 
+    if is_quick_session():
+        if not quick_login_on():
+            # The flag was switched off under a running demo session: end it.
+            logout_user()
+            return redirect(url_for("auth.login"))
+        if endpoint in QUICK_LOGIN_BLOCKED:
+            _log_refusal(user, endpoint, required, "demo session")
+            return _refusal_page(
+                "Not available in a demo session",
+                "User and role management is switched off for sessions "
+                "opened from the demo picker. Sign in with a password to "
+                "manage users and roles."), 403
+
     if off == OFF_APPROVALS:
         # The ladder is switched off in code. Refused BEFORE the permission is
         # consulted, so an Owner holding `ra.approve` is refused exactly as
@@ -1937,6 +2000,9 @@ def can_reach(endpoint: str, user=None) -> bool:
 
     user = current_user() if user is None else user
     if user is None:
+        return False
+    if is_quick_session() and (not quick_login_on()
+                               or endpoint in QUICK_LOGIN_BLOCKED):
         return False
     if off:
         return False
@@ -2349,8 +2415,14 @@ def account():
     msg = kind = ""
 
     action = (request.form.get("action") or "") if request.method == "POST" else ""
+    demo = is_quick_session()
     if action in ("photo_upload", "photo_remove"):
         msg, kind = _apply_photo_action(user, action, user.get("id"))
+    elif request.method == "POST" and demo:
+        # A demo-picker session shares this account with everybody holding the
+        # link: a changed password would lock the next visitor out.
+        msg, kind = ("Password changes are switched off in a demo session.",
+                     "alert-error")
     elif request.method == "POST":
         current = request.form.get("current_password") or ""
         new = request.form.get("new_password") or ""
@@ -2371,19 +2443,12 @@ def account():
     note = f'<div class="alert {kind}">{_esc(msg)}</div>' if msg else ""
     owner_tag = '<span class="au-tag owner">Owner</span>' if is_owner(user) else ""
 
-    body = f"""
-    {note}
-    <div class="card" style="max-width:720px;">
-      <h2 style="margin-top:0;">My account</h2>
-      <p><b>{_esc(user.get('display_name'))}</b> &middot;
-         {_esc(user.get('username'))} {owner_tag}</p>
-      <p>Roles: {_esc(_role_names(user))}</p>
-      {_photo_section(user, url_for("auth.account"), "Your photo")}
-      <details style="margin:.75rem 0;">
-        <summary>What I can do &mdash; {len(perms)} permissions</summary>
-        <div style="margin-top:.6rem;">{perm_rows}</div>
-      </details>
-      <hr/>
+    if demo:
+        pw_section = ('<hr/><h3>Change my password</h3>'
+                      '<p style="font-size:.85rem;color:#6b7280;">This is a demo '
+                      'session, so the password cannot be changed here.</p>\n')
+    else:
+        pw_section = """      <hr/>
       <h3>Change my password</h3>
       <p style="font-size:.85rem;color:#6b7280;">
         There is no e-mail password reset &mdash; it is out of scope by
@@ -2401,7 +2466,21 @@ def account():
                autocomplete="new-password" required/>
         <p style="margin-top:1.2rem;"><button class="btn" type="submit">Change password</button></p>
       </form>
-    </div>"""
+"""
+
+    body = f"""
+    {note}
+    <div class="card" style="max-width:720px;">
+      <h2 style="margin-top:0;">My account</h2>
+      <p><b>{_esc(user.get('display_name'))}</b> &middot;
+         {_esc(user.get('username'))} {owner_tag}</p>
+      <p>Roles: {_esc(_role_names(user))}</p>
+      {_photo_section(user, url_for("auth.account"), "Your photo")}
+      <details style="margin:.75rem 0;">
+        <summary>What I can do &mdash; {len(perms)} permissions</summary>
+        <div style="margin-top:.6rem;">{perm_rows}</div>
+      </details>
+{pw_section}    </div>"""
     return _shell("My account", body)
 
 

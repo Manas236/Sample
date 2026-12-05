@@ -286,6 +286,10 @@ def test_the_print_rule_is_stated_once_and_in_one_place():
 # says "somebody looked and this one genuinely should not be on a menu".
 
 UNLINKED_ON_PURPOSE = {
+    # One-click demo login (5 December 2026). "Switch role" is drawn in the
+    # user chip only for a demo-picker session (chrome._user_chip); for every
+    # other session it is a 404. tests/test_quick_login.py follows the link.
+    "quicklogin.switch":        "the user chip's Switch role link, demo sessions only",
     # Stores (5 December 2026). The rail entry is the overview; every page
     # below is a button or a report link on it (or on the inward form), drawn
     # through can_reach() like the rest. tests/test_stock.py opens each.
