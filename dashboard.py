@@ -2155,6 +2155,9 @@ def _card_caption(reg, m) -> str:
         return "goods leaving the yard against a schedule, no rates and no tax"
     if k == "measurement":
         return _ms_card_sub(m).lstrip(" ·")
+    if k == "stock":
+        import stock
+        return stock.card_caption()
     if k == "purchase":
         # Open orders only — see `_metrics()`.
         return (f"{rupees(m['po_committed'])} committed" if m["po_committed"]
@@ -2432,6 +2435,12 @@ def index():
     # whose job it is. Each panel gates on its own register instead.
     chain = _chain_html(m)
 
+    # Stores: low stock and today's consumption. "" for anyone who cannot open
+    # Stores and before any material exists, so a store with no stock module in
+    # use renders exactly as before. Imported here: stock.py imports this module.
+    import stock
+    stores = stock.dashboard_panel()
+
     # Somebody whose roles reach no register at all would otherwise get a title
     # and an empty page, which looks broken rather than restricted. Say which
     # it is, and say who fixes it.
@@ -2468,7 +2477,7 @@ def index():
           </div>
           {dash_actions}
         </header>
-{boq_cta}
+{boq_cta}{stores}
         {insight}
 {chain}
 {modules_zone}{nothing_here}

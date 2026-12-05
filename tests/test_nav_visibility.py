@@ -110,6 +110,8 @@ _FULL_RAIL = [
     "Quotations", "Proforma Invoices", "Tax Invoices",
     "Projects", "Bills of Quantities", "Running Account Bills", "Receipts",
     "Delivery Challans", "Measurement Sheets",
+    # Stores (5 December 2026): stock.view is in _OPERATIONS.
+    "Stores",
     "Purchase Orders", "Product Inquiries", "Expenses &amp; Charges",
     "Attendance",
     "Spec Library", "Client Register", "Employees", "Address Book",
@@ -122,7 +124,7 @@ EXPECTED_NAV = {
     "operation-head": [
         "Dashboard",
         "Projects", "Bills of Quantities", "Running Account Bills", "Receipts",
-        "Delivery Challans", "Measurement Sheets",
+        "Delivery Challans", "Measurement Sheets", "Stores",
         "Purchase Orders", "Product Inquiries", "Expenses &amp; Charges",
         "Spec Library", "Client Register", "Address Book"],
     "hr": [
@@ -137,14 +139,14 @@ EXPECTED_NAV = {
         "Spec Library", "Client Register", "Address Book"],
     "purchase-manager": [
         "Dashboard",
-        "Projects", "Bills of Quantities", "Delivery Challans",
+        "Projects", "Bills of Quantities", "Delivery Challans", "Stores",
         "Purchase Orders", "Product Inquiries",
         "Spec Library", "Address Book"],
     "accountant": [
         "Dashboard",
         "Proforma Invoices", "Tax Invoices",
         "Projects", "Bills of Quantities", "Running Account Bills", "Receipts",
-        "Measurement Sheets",
+        "Measurement Sheets", "Stores",
         "Purchase Orders",
         "Client Register"],
 }
@@ -163,6 +165,8 @@ ALL_CARDS = [
     #   comes after the schedule and before the claim. The old assertion had no
     #   such line.
     "Measurement Sheets",
+    # Added 5 December 2026 with the Stores module, in the Projects group.
+    "Stores",
     # ⚠ Read "Employee & Misc Charges" until 29 August 2026. The label was
     #   corrected when C4 shipped a REAL employee master (`employee.py`): this
     #   ledger has never had an employee record behind it, only a typed name,
@@ -198,7 +202,7 @@ EXPECTED_CARDS = {
     "operation-head": [
         "Projects", "Bills of Quantities", "Running Account Bills",
         "Receipts",
-        "Delivery Challans", "Measurement Sheets",
+        "Delivery Challans", "Measurement Sheets", "Stores",
         "Purchase Orders", "Product Inquiries",
         # was "Employee & Misc Charges" — see the note on ALL_CARDS above
         # ⚠ No "Attendance": Operation Head holds no `attendance.*`, on the
@@ -253,7 +257,7 @@ EXPECTED_CARDS = {
         "Product Catalogue",
         "Spec Library", "Client Register", "Address Book"],
     "purchase-manager": [
-        "Projects", "Bills of Quantities", "Delivery Challans",
+        "Projects", "Bills of Quantities", "Delivery Challans", "Stores",
         "Purchase Orders", "Product Inquiries", "Product Catalogue",
         "Spec Library", "Address Book"],
     # ⚠ Gains "Receipts" (holds `receipt.view`) and NOT "Employees" — B4 keeps
@@ -273,7 +277,7 @@ EXPECTED_CARDS = {
     "accountant": [
         "Proforma Invoices", "Tax Invoices", "Projects",
         "Bills of Quantities", "Running Account Bills", "Receipts",
-        "Measurement Sheets",
+        "Measurement Sheets", "Stores",
         "Purchase Orders", "Client Register"],
 }
 
@@ -300,6 +304,7 @@ CARD_ENDPOINT = {
     "Receipts":                   "receipt.list_receipts",
     "Delivery Challans":          "challan.list_dcs",
     "Measurement Sheets":         "measurement.list_ms",
+    "Stores":                     "stock.overview",
     "Purchase Orders":            "purchase.list_purchases",
     "Product Inquiries":      "po_draft.list_pos",
     "Attendance":                 "attendance.list_attendance",

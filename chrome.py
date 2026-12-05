@@ -694,6 +694,10 @@ REGISTERS = (
          "challan.list_dcs", _n("delivery_challans"), "raised"),
     _reg("proj", "measurement", "Measurement Sheets", "measurement",
          "measurement.list_ms", _n("measurements"), "raised"),
+    # Stores (5 December 2026): material received, issued, used and left.
+    _reg("proj", "stock", "Stores", "stock",
+         "stock.overview", _n("stock_items"), "materials",
+         "stock.log_consumption", "Log consumption"),
     # ── Buy side — money out ─────────────────────────────────────────────
     _reg("buy", "purchase", "Purchase Orders", "purchase",
          "purchase.list_purchases", _n("purchases"), "raised",
@@ -790,6 +794,8 @@ ICONS.update({
     "dashboard": """<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>""",
     # Money received: a banknote with a rupee mark, not another sheet of paper.
     "receipt": """<svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/></svg>""",
+    # Stores: a warehouse with stacked boxes.
+    "stock": """<svg viewBox="0 0 24 24"><path d="M3 21V9l9-6 9 6v12"/><rect x="7" y="13" width="4" height="4"/><rect x="13" y="13" width="4" height="4"/><rect x="10" y="9" width="4" height="4"/></svg>""",
     # Goods leaving the yard: a truck.
     "challan": """<svg viewBox="0 0 24 24"><path d="M1 3h13v13H1z"/><path d="M14 8h4l4 4v4h-8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>""",
     # What was found on site: a ruler.

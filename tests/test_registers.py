@@ -382,8 +382,12 @@ def test_no_page_a_golden_pins_loads_the_register_styles():
     pinned_modules = {ep.split(".")[0] for ep in chrome.PINNED_PAGES}
     # `challan` appears in both: it loads REGISTER_STYLES on `/dc/` and it owns
     # the pinned `challan.print_dc`. So the check is at ROUTE level, below.
-    assert loaders <= {"attendance", "challan"}, (
-        f"{sorted(loaders - {'attendance', 'challan'})} now load the register "
+    # `stock` (5 Dec 2026) is a NEW module: it never had another look to lose,
+    # and it was built on the register pattern so it matches the two the owner
+    # has seen. No golden pins a Stores page.
+    allowed = {"attendance", "challan", "stock"}
+    assert loaders <= allowed, (
+        f"{sorted(loaders - allowed)} now load the register "
         f"pattern. The owner has seen two pages; restyling one he has not is "
         f"how a regression ships unnoticed. Take them deliberately.")
     assert "challan" in pinned_modules

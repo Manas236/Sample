@@ -478,6 +478,11 @@ def _fresh_store():
     # buckets are reset too — the whole suite signs in as ONE Owner, so ten
     # lookups anywhere would rate-limit every later test.
     STORE.setdefault("gst_cache", {}).clear()
+    # Stores (5 Dec 2026). Per-test for the same reason: a movement left by
+    # one test would move the next test's balances, and a material in the
+    # master draws the dashboard's Stores panel on every later page golden.
+    for key in ("stock_items", "stock_moves", "boq_item_maps"):
+        STORE.setdefault(key, {}).clear()
     import gst_lookup
     gst_lookup._SESSIONS.clear()
     gst_lookup._CALLS.clear()

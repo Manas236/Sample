@@ -286,6 +286,20 @@ def test_the_print_rule_is_stated_once_and_in_one_place():
 # says "somebody looked and this one genuinely should not be on a menu".
 
 UNLINKED_ON_PURPOSE = {
+    # Stores (5 December 2026). The rail entry is the overview; every page
+    # below is a button or a report link on it (or on the inward form), drawn
+    # through can_reach() like the rest. tests/test_stock.py opens each.
+    "stock.receive_material":   "a button on the Stores overview",
+    "stock.issue_material":     "a button on the Stores overview",
+    "stock.return_to_store":    "a button on the Stores overview",
+    "stock.log_consumption":    "a button on the Stores overview, and the register's action",
+    "stock.inward_upload":      "linked from the Receive material form",
+    "stock.inward_template":    "an .xlsx download, linked from the upload page",
+    "stock.list_moves":         "a report link on the Stores overview",
+    "stock.list_items":         "a report link on the Stores overview",
+    "stock.ledger_report":      "a report link on the Stores overview",
+    "stock.consumption_report": "a report link on the Stores overview and the dashboard panel",
+    "stock.low_report":         "a report link on the Stores overview and the dashboard panel",
     # Pre-session and session pages. `/login` and `/setup` are where you arrive
     # with no nav at all (`auth._standalone()`); `/logout` and `/account` hang
     # off the user chip, which is `tests/test_nav_user_chip.py`'s business.
