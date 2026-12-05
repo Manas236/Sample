@@ -172,6 +172,7 @@ def _sorted_projects() -> list:
 # =============================================================================
 STOCK_STYLES = """
 <style>
+  .reg-table td.st-name { min-width: 18rem; }
   .st-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
               gap: .9rem; margin-bottom: 1.2rem; }
   .st-tile { background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
@@ -390,18 +391,36 @@ def dashboard_panel() -> str:
     low = low_stock(rp.balances)
     used = consumed_on(today)
     used_value = sum(rp.values.get(m["id"], 0.0) for m in used)
-    low_rows = "".join(
-        f'<tr><td>{_esc(it["name"])}</td><td class="num">{_esc(_q(q))} {_esc(it["unit"])}</td>'
-        f'<td class="num">{_esc(_q(it.get("reorder_level")))}</td></tr>'
-        for it, q in low[:6]) or '<tr><td colspan="3">Every item is above its reorder level.</td></tr>'
+    # Rows in the dashboard's own pattern (`rq-row`, as "Recent quotations"
+    # draws them), so the panel needs no style of its own on that page.
+    ledger = url_for("stock.ledger_report")
+    low_rows = "".join(f"""
+          <a class="rq-row" href="{ledger}?item={_esc(it['id'])}&amp;loc={SC.STORE_LOC}">
+            <div>
+              <div class="rq-ref">{_esc(it['name'])}</div>
+              <div class="rq-meta"><span class="rq-acct">{_esc(it['code'])}, reorder at {_esc(_q(it.get('reorder_level')))} {_esc(it['unit'])}</span></div>
+            </div>
+            <div class="rq-right">
+              <div class="rq-val">{_esc(_q(q))} {_esc(it['unit'])}</div>
+              <div class="rq-date">in store</div>
+            </div>
+          </a>""" for it, q in low[:6]) or '<div class="none">Every item is above its reorder level.</div>'
     by_proj = {}
     for m in used:
         by_proj.setdefault(m.get("project_id"), []).append(m)
-    used_rows = "".join(
-        f'<tr><td>{_esc(_project_name(pid))}</td><td class="num">{len(ms)}</td>'
-        f'<td class="num">{_money(sum(rp.values.get(m["id"], 0.0) for m in ms))}</td></tr>'
-        for pid, ms in sorted(by_proj.items(), key=lambda kv: _project_name(kv[0]))
-    ) or '<tr><td colspan="3">Nothing logged yet today.</td></tr>'
+    proj_url = lambda pid: url_for("stock.project_view", pid=pid)   # noqa: E731
+    used_rows = "".join(f"""
+          <a class="rq-row" href="{proj_url(pid)}">
+            <div>
+              <div class="rq-ref">{_esc(_project_name(pid))}</div>
+              <div class="rq-meta"><span class="rq-acct">{len(ms)} entr{'y' if len(ms) == 1 else 'ies'} logged today</span></div>
+            </div>
+            <div class="rq-right">
+              <div class="rq-val">{_money(sum(rp.values.get(m['id'], 0.0) for m in ms))}</div>
+              <div class="rq-date">at cost</div>
+            </div>
+          </a>""" for pid, ms in sorted(by_proj.items(), key=lambda kv: _project_name(kv[0]))
+    ) or '<div class="none">Nothing logged yet today.</div>'
     return f"""
         <div class="zone">
           <div class="zone-hd">
@@ -414,18 +433,14 @@ def dashboard_panel() -> str:
               <h2>At or below reorder level: {len(low)}</h2>
               <a href="{url_for('stock.low_report')}">Low-stock report</a>
             </div>
-            <div class="panel-bd"><table class="reg-table"><thead><tr><th>Item</th>
-              <th class="num">In store</th><th class="num">Reorder level</th></tr></thead>
-              <tbody>{low_rows}</tbody></table></div>
+            <div class="panel-bd">{low_rows}</div>
           </div>
           <div class="panel">
             <div class="panel-hd">
-              <h2>Consumed today: {len(used)} entr{'y' if len(used) == 1 else 'ies'}, {_money(used_value)}</h2>
+              <h2>Consumed today: {_money(used_value)}</h2>
               <a href="{url_for('stock.consumption_report', date_from=today, date_to=today)}">Consumption report</a>
             </div>
-            <div class="panel-bd"><table class="reg-table"><thead><tr><th>Project</th>
-              <th class="num">Entries</th><th class="num">Value at cost</th></tr></thead>
-              <tbody>{used_rows}</tbody></table></div>
+            <div class="panel-bd">{used_rows}</div>
           </div>
         </section>
         </div>"""
@@ -478,7 +493,7 @@ def overview():
         cover = days_cover(b["qty"], issue_rate(it["id"], today))
         rows.append(
             f'<tr><td class="reg-ref">{_esc(it["code"])}</td>'
-            f'<td><a href="{url_for("stock.ledger_report", item=it["id"])}">{_esc(it["name"])}</a>'
+            f'<td class="st-name"><a href="{url_for("stock.ledger_report", item=it["id"])}">{_esc(it["name"])}</a>'
             f'<span class="reg-sub-line">{_esc(it.get("category"))}</span></td>'
             f'<td>{_esc(it["unit"])}</td><td class="num">{_esc(_q(b["qty"]))}</td>'
             f'<td class="num">{_money(SC.avg_cost(b))}</td><td class="num">{_money(b["value"])}</td>'
@@ -1463,6 +1478,13 @@ def mapping_for(bid: str) -> dict:
     return {k: v for k, v in out.items() if v}
 
 
+def same_unit(a, b) -> bool:
+    """True when a BOQ line's unit and a material's unit are the same unit,
+    ignoring case, spaces and full stops ("Nos." == "nos", "Mtr" == "MTR")."""
+    norm = lambda u: "".join(ch for ch in str(u or "").lower() if ch.isalnum())
+    return bool(norm(a)) and norm(a) == norm(b)
+
+
 def planned_vs_actual(project_id: str) -> dict:
     """
     {"rows": [{item, planned, issued, consumed, at_site, status}],
@@ -1527,7 +1549,7 @@ def project_view(pid: str):
         it, plan = r["item"], r["planned"]
         pct = "-" if not plan else f'{r["issued"] / plan * 100:.0f}%'
         body.append(
-            f'<tr><td class="reg-ref">{_esc(it["code"])}</td><td>{_esc(it["name"])}</td><td>{_esc(it["unit"])}</td>'
+            f'<tr><td class="reg-ref">{_esc(it["code"])}</td><td class="st-name">{_esc(it["name"])}</td><td>{_esc(it["unit"])}</td>'
             f'<td class="num">{"-" if plan is None else _esc(_q(plan))}</td>'
             f'<td class="num">{_esc(_q(r["issued"]))}</td><td class="num">{_esc(pct)}</td>'
             f'<td class="num">{_esc(_q(r["consumed"]))}</td><td class="num">{_esc(_q(r["at_site"]))}</td>'
@@ -1574,13 +1596,24 @@ def map_boq(bid: str):
         return redirect(url_for("stock.overview", msg="BOQ not found.", type="error"))
     current = mapping_for(bid)
     lines = [li for li in b.get("line_items") or [] if not li.get("is_header") and li.get("line_id")]
+    error = ""
     if request.method == "POST":
-        new = {}
+        new, clash = {}, []
         for li in lines:
             v = str(request.form.get(f"map_{li['line_id']}") or "").strip()
             if v and v not in items():
                 v = ""
+            if v and not same_unit(li.get("unit"), items()[v].get("unit")):
+                clash.append(f"{li.get('section')}-{li.get('item_no')} ({li.get('unit') or 'no unit'} "
+                             f"against {items()[v].get('unit')})")
             new[li["line_id"]] = v
+        if clash:
+            # Planned and issued are compared quantity for quantity, so a line
+            # and its material must count in the same unit. Nothing is saved.
+            current, error = new, ("Not saved. These lines are counted in a different unit from the "
+                                   "material chosen, so planned and issued could not be compared: "
+                                   + _esc("; ".join(clash)) + ".")
+    if request.method == "POST" and not error:
         u = _user()
         rec = maps().setdefault(bid, {"id": bid, "boq_id": bid, "lines": {}})
         rec["lines"] = new
@@ -1604,7 +1637,9 @@ def map_boq(bid: str):
     <a href="{url_for('stock.project_view', pid=b.get('project_id'))if b.get('project_id') in projects() else url_for('stock.overview')}" class="btn btn-ghost">&#8592; Back</a></div>
   <div class="form-section"><div class="section-title">{_esc(b.get('ref'))}, revision {_esc(b.get('rev_no', 0))}: {_esc(b.get('project_name'))}</div>
     <p class="st-hint">Choose the material each BOQ line is supplied from. Leave installation, services
-      and lines with no matching material as "Not mapped". A later revision of this BOQ keeps these choices.</p></div>
+      and lines with no matching material as "Not mapped". A line and its material must use the same
+      unit. A later revision of this BOQ keeps these choices.</p></div>
+  {_alert(error)}
   <form method="POST" action="{url_for('stock.map_boq', bid=bid)}">
     <div class="reg-card"><div class="reg-scroll"><table class="reg-table"><thead><tr><th>Item no</th>
       <th>BOQ description</th><th class="num">BOQ quantity</th><th>Material</th></tr></thead>

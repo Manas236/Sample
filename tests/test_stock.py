@@ -274,7 +274,7 @@ def test_the_dashboard_panel_shows_low_stock_and_todays_consumption(client, stoc
     post(client, "consume", item_id=stocked, project_id=pid, qty="7")
     html = client.get("/").get_data(as_text=True)
     assert "At or below reorder level: 1" in html
-    assert "Consumed today: 1 entry" in html
+    assert "Consumed today: " in html and "1 entry logged today" in html
     assert "1 item at or below reorder level" in html          # the zone card caption
 
 
@@ -292,9 +292,10 @@ def test_days_of_cover_follows_the_issue_rate(client, stocked):
 # ── BOQ planned vs issued vs consumed ───────────────────────────────────────
 def _map_first_supply_line(client, iid):
     bid = demo_boq_id()
+    unit = STORE["stock_items"][iid]["unit"]
     line = next(li for li in STORE["boqs"][bid]["line_items"]
                 if not li.get("is_header") and float(li.get("total_qty") or 0)
-                and float(li.get("supply_rate") or 0))
+                and float(li.get("supply_rate") or 0) and stock.same_unit(li.get("unit"), unit))
     r = client.post(f"/stock/boq/{bid}/map", data={f"map_{line['line_id']}": iid})
     assert r.status_code == 302
     return bid, line
@@ -356,6 +357,23 @@ def test_the_mapping_refuses_an_unknown_item_id(client, stocked):
     line = next(li for li in STORE["boqs"][bid]["line_items"] if not li.get("is_header"))
     client.post(f"/stock/boq/{bid}/map", data={f"map_{line['line_id']}": "forged"})
     assert stock.mapping_for(bid) == {}
+
+
+def test_the_mapping_refuses_a_line_counted_in_another_unit(client, stocked):
+    bid = demo_boq_id()
+    line = next(li for li in STORE["boqs"][bid]["line_items"]
+                if not li.get("is_header") and li.get("unit")
+                and not stock.same_unit(li.get("unit"), "Nos"))
+    r = client.post(f"/stock/boq/{bid}/map", data={f"map_{line['line_id']}": stocked})
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and "Not saved" in html and "different unit" in html
+    assert stock.mapping_for(bid) == {}
+
+
+@pytest.mark.parametrize("a,b,same", [("Nos", "nos.", True), ("Mtr", "MTR", True),
+                                      ("kWp", "kg", False), ("", "", False), ("Set", "Nos", False)])
+def test_same_unit_ignores_case_and_full_stops_only(a, b, same):
+    assert stock.same_unit(a, b) is same
 
 
 def test_the_mapping_never_writes_the_boq(client, stocked):

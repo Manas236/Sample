@@ -2477,8 +2477,8 @@ def index():
           </div>
           {dash_actions}
         </header>
-{boq_cta}{stores}
-        {insight}
+{boq_cta}
+        {insight}{stores}
 {chain}
 {modules_zone}{nothing_here}
 
