@@ -434,6 +434,10 @@ Consequences you must respect when editing:
 | [sheetimport.py](sheetimport.py) | 1397 | **The workbook reader — a LEAF that imports nothing from the app.** Bytes and a filename in, plain dicts out: format by leading bytes, the 5 MB / 50 MB-inflated caps, defusedxml or refuse, `.xlsm` refused, the header and its guessed mapping, the row rules (lines, spec headers, sections, dropped totals, flags) and the totals check. `openpyxl` and `xlrd` are imported **inside functions only** — `photo.py`'s arrangement — so a box without them boots. `tests/test_import_directions.py` holds the leaf and that it is the only module that may name a workbook reader. |
 | [ra.py](ra.py) | 3903 | **Running Account bills.** Claims against a BOQ revision, with the entry form. Carries a tax block per DOMAIN.md §4, computed **per rate slab** off each claim's own `gst_rate` — see §5. Also owns the **receipts arithmetic** — `received_against` / `written_off_against` / `outstanding_of` / `previous_balance` — because `create_ra()` has to snapshot the carried balance at save, which puts it upstream of `receipt.py`. From 4 Oct 2026 `/ra/create` also raises a bill FROM ticked challans (capped at their dispatch) or FROM the measurement (the unbilled remainder), writing `source_dc_ids` / `source_ms_ids` once — §5 `/ra`. |
 | [receipt.py](receipt.py) | 809 | **Payments RECEIVED against an RA bill.** Its own collection; never a list on the bill or the BOQ. Carries the A5 **`write_off`** beside `amount` — §2-A5. Imports `ra.py`; `ra.py` links back with `url_for` only. |
+| [stock.py](stock.py) | 1634 | **Stores: daily material tracking** (5 December 2026, demo branch; new scope outside the scope document). Its own material master, an append-only movement log, live balances per item per location at weighted-average cost, reorder levels, the dashboard panel, BOQ planned vs issued vs consumed through a hand mapping, three reports with Excel export and an inward upload. Owns `stock_items`, `stock_moves` and `boq_item_maps`. Mints six permissions (`stock.*`, group "Stores"). Reads `projects` and `boqs`, writes neither. §2p, §5 `/stock`. |
+| [stockcalc.py](stockcalc.py) | 199 | **The stock arithmetic, a LEAF** (5 December 2026). Imports nothing. Legs per movement kind, the replay that yields balances and each movement's value at weighted-average cost, the never-below-zero check over the whole dated history, the reorder rule and the net-by-kind sums. `stock.py` is its only caller. |
+| [xlsxwrite.py](xlsxwrite.py) | 133 | **A plain .xlsx writer on the standard library, a LEAF** (5 December 2026). Exists because only `sheetimport.py` may import a workbook library (`test_only_sheetimport_reads_a_workbook`), and that module is a reader. |
+| [material_seed.py](material_seed.py) | 503 | **Demo branch only.** The Stores demo data for Helios Grid: about thirty materials, two more projects with BOQs, the BOQ line mappings and sixty days of movements ending today. Run only through `tools/seed_demo.py` (fresh seed or top-up). §2p. |
 | [client.py](client.py) | 603 | **Client-wise segregation and party edits.** A ledger grouping BOQs by client, providing total value and outstanding balances across all their RA claims. Includes near-duplicate detection. |
 | [project.py](project.py) | 675 | **Project entity and management.** Top-level entity representing a commercial engagement. Groups BOQs, PIs, and POs. ⚠ **Its site comes from the ADDRESS BOOK from 30 Aug 2026** — `site_address_id` is the join, `site_address` is demoted to the label snapshot, and the form is a picker with no free-text fallback. Reads `SITE_TYPES` from `address.py`; never defines its own. |
 | [projectview.py](projectview.py) | 894 | **Project Detail Page.** ⚠ **Its POST branch ATTACHES and DETACHES a BOQ from 9 September 2026** (§7 gap 33) &mdash; both walk `ra.revision_chain()` and move the **whole chain**, and both sit behind the per-view `project.edit` guard because the endpoint itself is classified `project.view`. Detach exists because there is **no `/boq/edit` route**, so without it a schedule filed against the wrong project was filed there permanently. Displays grouped documents attached to a project without showing any figure that only exists by combining two panels. ⚠ **The margin / project-total / net prohibition is UNCHANGED**; each panel still adds its own one column up, which five of them always did. Imports `project.py` for `site_drift()` and `others_on_site()`, and &mdash; 30 Aug 2026, fifth pass &mdash; `attendance.py` and `settings.py` for the **Site Labour** section (§5). ⚠ **That section renders TWO labelled groups from 30 Aug 2026 (sixth pass)** &mdash; *booked to this project* and *at this site, unattributed* &mdash; **summed separately and never added together**, with the ambiguity note now conditional on the second group being non-empty. |
@@ -2097,6 +2101,68 @@ labour=…))` verbatim and computes no cross-panel figure itself.
   the waterfall and spider charts, labour estimate-then-actual from payslips,
   and its coverage / unattributed-cost rules.
 
+### 2p. `stock.py`: Stores, daily material tracking (5 December 2026)
+
+Built on the demo branch for a solar EPC walkthrough: *how much material was
+used, what is left, and when to restock.* New scope outside the scope document;
+no Phase 3 item's state changed.
+
+- **Its own material master, not the spec library or the product catalogue.**
+  A spec is a clause of work with sized variants, priced for selling; a BOQ
+  line is free text. Neither has a stock unit, a reorder level or a single
+  identity a store keeper can count against, and the catalogue is hidden
+  (`auth.HIDDEN_BLUEPRINTS`). A material CAN be started from a spec variant
+  (`/stock/items/new?spec=<sid>|<idx>` copies its title, unit and HSN), and
+  keeps the link; nothing more is shared.
+- **Locations are the main store plus one site per project** (`"store"`,
+  `"proj:<id>"`, `stockcalc.proj_loc`). There is no location master: a project
+  IS its site.
+- **Movements are append-only.** Inward (store +), issue (store - / site +),
+  return (site - / store +), consumption (site -) and reversal (the original's
+  legs with the signs flipped, at the original's value). There is no edit and
+  no delete route; a wrong entry is corrected by reversing it (reason required,
+  dated on or after the original, once only, and a reversal is not itself
+  reversible). Every movement carries `created_by`, `created_by_name` and
+  `created_at`; `date` is the business date and may be earlier.
+- **Nothing goes below zero, on any day.** `stockcalc.check()` replays the
+  item's whole dated history with the new movement in place, so a back-dated
+  issue the store could not have covered on that day is refused, and so is a
+  reversal of a receipt that has since been issued.
+- **Weighted-average cost, recomputed by replay.** A receipt adds qty x rate;
+  every other leg leaves at the source location's average at that moment and
+  arrives carrying that value; value is cleared when quantity reaches zero.
+  Nothing derived is stored: balances, values, the ledger and the low-stock
+  list are computed from `stock_moves` on every view.
+- **Reorder level** is per material, on store stock only; 0 means "not
+  reordered" (made-to-order boxes). Low means at or below the level.
+  "Days of cover" is store stock over the average daily issue of the last 30
+  days (`COVER_WINDOW_DAYS`).
+- **BOQ link by hand only.** `boq_item_maps[bid].lines` maps a line's
+  `line_id` to a material. Nothing is matched by text. A revision inherits its
+  predecessors' choices through `supersedes` (`mapping_for`). A line and its
+  material must count in the same unit (`same_unit`, case and full stops
+  ignored); a mismatch is refused, because planned and issued are compared
+  quantity for quantity. Planned = mapped lines of each project's CURRENT
+  BOQs; issued is net of returns and reversals; consumed is net of reversals.
+- **Excel**: three reports and the movements list export through
+  `xlsxwrite.py`. The inward upload reads through `sheetimport.read()`,
+  previews every row with its error, and re-validates the confirmed rows from
+  scratch (a tampered hidden field is checked again). 500 rows at most.
+- **Permissions**: `stock.view`, `stock.manage` (master and BOQ mapping),
+  `stock.inward`, `stock.issue` (issue and return), `stock.consume`,
+  `stock.reverse`. Director and Operation Head hold all six; Purchase Manager
+  view, manage, inward and issue; Accountant view; HR and Sales none. An
+  existing database needs `tools/reconcile_role_permissions.py --only stock.
+  --write`, because `ensure_builtin_roles()` never rewrites a stored role.
+- **Shell**: one rail entry, "Stores", in the Projects group (after
+  Measurement Sheets), whose action is "Log consumption". The dashboard gets
+  its card and, once any material exists, a Stores panel (low items and
+  today's consumption by project). The screen goldens moved for the rail
+  entry only and were re-baselined with `was` lines; no printed document
+  moved.
+- **Seed** (demo branch): `material_seed.py` through `tools/seed_demo.py`,
+  fresh or as a top-up; idempotent; refuses a half-built state.
+
 ---
 
 ## 3. Data model
@@ -2121,6 +2187,9 @@ STORE = {
                             #         from 30 Aug 2026 one PROJECT, beyond CC-2
     "boq_imports":  {},     # token -> ONE staged Excel upload (grid, not file) — 29 Sep 2026
     "import_layouts": {},   # header signature -> the confirmed column mapping
+    "stock_items":  {},     # uuid -> one material in the Stores master (5 Dec 2026)
+    "stock_moves":  {},     # uuid -> one stock movement, append-only (5 Dec 2026)
+    "boq_item_maps": {},    # BOQ id -> {line_id: material id}, set by hand (5 Dec 2026)
     "addresses":    {},     # uuid -> address
     "settings":     {},     # "company" -> branding overrides (a singleton row)
     "_seeded":      False,  # product seeder guard
@@ -4760,6 +4829,51 @@ never a known layout. **Neither collection is ever seeded**
 operator sees which column became the rate.
 
 ---
+
+### Stock material  (`stock_items`, Stores, 5 December 2026)
+
+```
+STORE["stock_items"][uuid] = {
+  "id", "code",            # unique, upper case, letters digits - _ / .
+  "name", "category",      # category from stock.CATEGORIES
+  "unit",                  # locked once any movement exists
+  "hsn", "reorder_level",  # 0 = not reordered
+  "notes", "active",       # an inactive material takes no new movement
+  "spec_id", "spec_variant",   # only when started from a spec variant
+  "created_by", "created_by_name", "created_at", "updated_by", "updated_at",
+}
+```
+
+### Stock movement  (`stock_moves`, append-only)
+
+```
+STORE["stock_moves"][uuid] = {
+  "id", "no": "MV-00042", "seq": 42,     # posting order; replay sorts (date, seq)
+  "kind": "inward" | "issue" | "return" | "consume" | "reversal",
+  "date": "YYYY-MM-DD",                  # business date, never in the future
+  "item_id", "unit", "qty",              # qty always positive; the kind gives the sign
+  "rate", "supplier", "ref_doc",         # inward only (supplier required)
+  "project_id",                          # every kind but inward
+  "remarks",
+  "reverses", "reason",                  # reversal only
+  "created_by", "created_by_name", "created_at",
+}
+```
+
+Never edited, never deleted. Value is not stored: `stockcalc.Replay` derives
+it.
+
+### BOQ line to material mapping  (`boq_item_maps`)
+
+```
+STORE["boq_item_maps"][boq_id] = {
+  "id": boq_id, "boq_id": boq_id,
+  "lines": {"<line_id>": "<stock item id>" | "", ...},
+  "updated_by", "updated_by_name", "updated_at",
+}
+```
+
+Written only by `/stock/boq/<bid>/map`; never writes the BOQ.
 
 ---
 
@@ -9417,6 +9531,27 @@ Held by [tests/test_attendance.py](tests/test_attendance.py),
 
 ---
 
+### `/stock` — Stores · [stock.py](stock.py) · [stockcalc.py](stockcalc.py)
+
+- **`/stock/`** the overview: tiles for main store value, value at project
+  sites, low count and consumed today; action buttons (Receive, Issue,
+  Return, Log consumption) drawn by `can_reach`; the stock table per item
+  (store qty, average cost, value, days of cover, low chip); stock at each
+  project site, and a project picker (`?pid=` redirects to that project's
+  planned vs issued page); links to every report.
+- **`/stock/items`, `/stock/items/new`, `/stock/items/edit/<id>`** the
+  material master. Unit is locked once a movement exists.
+- **`/stock/inward`, `/stock/issue`, `/stock/return`, `/stock/consume`** one
+  form each. The material picker shows what is available where.
+- **`/stock/inward/upload`, `/stock/inward/template`** Excel inward: template
+  download, upload, preview, confirm.
+- **`/stock/moves`, `/stock/move/<id>`, `/stock/reverse/<id>`** the movement
+  log, one movement, and its reversal form.
+- **`/stock/reports/ledger`, `/stock/reports/consumption`,
+  `/stock/reports/low-stock`** the three reports, each with `?export=xlsx`.
+- **`/stock/project/<pid>`** planned vs issued vs consumed per material, with
+  the BOQ mapping table; **`/stock/boq/<bid>/map`** the hand mapping.
+
 ### The two register SCREENS — `dashboard.REGISTER_STYLES`
 
 ⚠ **`/attendance/` and `/dc/` are the ONLY two pages in this application that
@@ -11981,6 +12116,16 @@ B7. **A draft PO carries no total, and that is deliberate.** Its rates are blank
     empty — which `overclaims()` reads as "predates measurement" (§3, the
     joint-sheet note; the form makes such a sheet impossible to save, so only
     a hand-written or migrated record can be one).
+
+53. 🟡 **Stores: no lock between the check and the save** (5 December 2026).
+    `stock.post_move()` replays, checks and appends without a lock, like the
+    number minters (gap 36). Two simultaneous issues of the last units could
+    both pass. `--workers 1 --threads 1` is what holds it today.
+    Also: the replay reads every movement on each view, which is fine at demo
+    scale (thousands) and would want a cached balance table at hundreds of
+    thousands; and there is no physical stock count or adjustment kind yet (a
+    count difference is entered today as a consumption or a receipt with a
+    remark).
 
 
 ## 8. Stale docs — do not trust these two files
