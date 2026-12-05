@@ -1184,10 +1184,15 @@ def test_only_the_demo_fill_reads_the_seed():
                      if m.stem != "demo_seed" and "demo_seed" in imports_of(m.stem))
     # DEMO BRANCH: `solar_seed.py` is a seed, not an application module — it
     # reuses `demo_seed`'s form driver. Nothing in the app imports it either.
-    assert readers == ["boq", "solar_seed"], readers
+    # `material_seed.py` (5 Dec 2026) is the Stores demo data, a seed in the
+    # same sense; only tools/seed_demo.py imports it.
+    assert readers == ["boq", "material_seed", "solar_seed"], readers
     solar_readers = sorted(m.stem for m in REPO.glob("*.py")
                            if m.stem != "solar_seed" and "solar_seed" in imports_of(m.stem))
-    assert solar_readers == [], solar_readers
+    assert solar_readers == ["material_seed"], solar_readers
+    material_readers = sorted(m.stem for m in REPO.glob("*.py")
+                              if m.stem != "material_seed" and "material_seed" in imports_of(m.stem))
+    assert material_readers == [], material_readers
     assert "demo_seed" not in imports_of("boq", top_level_only=True), (
         "boq.py reads the seed inside _demo_form_payload() only")
 
