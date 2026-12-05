@@ -96,3 +96,27 @@ def test_the_lock_path_mirrors_wsgi(monkeypatch, override):
     exec(compile(ast.Module(body=[fn], type_ignores=[]), "wsgi.py", "exec"), ns)
     monkeypatch.setenv("QMS_LOCK_FILE", override)
     assert ns["lock_path"]() == DSN.lock_path()
+
+
+def test_the_dump_is_rows_only_and_ddl_is_caught():
+    """The demo DB user holds no DROP/ALTER/LOCK TABLES, so neither may a dump."""
+    for flag in ("--no-create-info", "--skip-add-locks", "--skip-disable-keys",
+                 "--single-transaction"):
+        assert flag in DSN.DUMP_FLAGS
+    dump = ("-- MySQL dump\n/*!40101 SET NAMES utf8mb4 */;\n"
+            "INSERT INTO `users` (`id`) VALUES ('a');\n")
+    assert DSN.ddl_lines(dump) == []
+    for bad in ("DROP TABLE IF EXISTS `users`;", "CREATE TABLE `x` (id int);",
+                "LOCK TABLES `users` WRITE;", "ALTER TABLE `x` DISABLE KEYS;"):
+        assert DSN.ddl_lines(dump + bad + "\n")
+
+
+def test_the_restore_is_one_transaction_that_empties_every_table_first():
+    script = DSN.restore_script(["a", "b"], "INSERT INTO `a` VALUES (1);")
+    lines = script.splitlines()
+    assert lines[:3] == ["SET autocommit=0;", "START TRANSACTION;",
+                         "SET FOREIGN_KEY_CHECKS=0;"]
+    assert lines.index("DELETE FROM `a`;") < lines.index("INSERT INTO `a` VALUES (1);")
+    assert "DELETE FROM `b`;" in lines
+    assert lines[-1] == "COMMIT;"
+    assert "DROP" not in script

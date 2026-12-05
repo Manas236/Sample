@@ -33,11 +33,18 @@ REFUSALS, all before anything is written
    restore, so the app cannot start half way through either. Stop the service
    first (``~/ops/reset_demo.sh`` does stop, reset, start).
 
-``reset`` drops EVERY table in the demo schema, loads golden.sql, replaces the
-attachment store with the archive, then checks each table's row count against
-the manifest. ``tools/backup_db.py`` is not used because it needs MySQL
-privileges (PROCESS, EVENT) a demo box's DB user may not hold; this dumps with
-``--single-transaction --no-tablespaces --skip-events``.
+``reset`` runs ONE transaction: DELETE every row of every table in the demo
+schema, INSERT the snapshot's rows, COMMIT. Any error rolls the whole thing back
+(no ``--force``). Then it replaces the attachment store with the archive and
+checks each table's row count against the manifest.
+
+Why data only, and why DELETE rather than DROP: a demo box's DB user is
+granted SELECT, INSERT, UPDATE, DELETE and CREATE on its schema and nothing
+else (no DROP, ALTER, LOCK TABLES, PROCESS or EVENT). So the dump carries rows
+only (``--no-create-info --skip-add-locks --skip-disable-keys``), the tables
+themselves are the app's (``db.py`` creates them at boot), and a snapshot
+table the database does not have is a refusal, before anything is changed.
+``tools/backup_db.py`` is not used for the same reason.
 """
 from __future__ import annotations
 
@@ -185,6 +192,33 @@ def _private_write(path: pathlib.Path) -> int:
 
 # ── the snapshot ────────────────────────────────────────────────────────────
 
+# Rows only, in one consistent read, with nothing a DML-only user cannot replay.
+DUMP_FLAGS = ("--single-transaction", "--no-tablespaces", "--skip-events",
+              "--skip-triggers", "--no-create-info", "--skip-add-locks",
+              "--skip-disable-keys", "--set-gtid-purged=OFF", "--hex-blob",
+              "--complete-insert")
+
+_DDL = ("DROP ", "CREATE ", "ALTER ", "LOCK TABLES", "UNLOCK TABLES", "TRUNCATE ",
+        "RENAME ", "GRANT ", "USE ")
+
+
+def ddl_lines(dump: str) -> list[str]:
+    """Statements in a dump that are not plain row data (comments excluded)."""
+    return [line[:60] for line in dump.splitlines()
+            if line.lstrip().upper().startswith(_DDL)]
+
+
+def restore_script(tables_now: list[str], dump: str) -> str:
+    """One transaction: empty every table, insert the snapshot's rows, commit.
+
+    The mysql client stops at the first error without --force and the
+    connection closes without COMMIT, so a failure leaves every row as it was.
+    """
+    head = ["SET autocommit=0;", "START TRANSACTION;", "SET FOREIGN_KEY_CHECKS=0;"]
+    head += [f"DELETE FROM `{t}`;" for t in tables_now]
+    return "\n".join(head) + "\n" + dump + "\nCOMMIT;\n"
+
+
 def load_manifest(d: pathlib.Path) -> tuple[dict | None, str]:
     """(manifest, '') when a whole snapshot is there, else (None, reason)."""
     m = d / MANIFEST
@@ -210,11 +244,16 @@ def save() -> int:
     with _Creds() as cnf:
         with os.fdopen(_private_write(tmp[SQL]), "wb") as f:
             subprocess.run(
-                ["mysqldump", f"--defaults-extra-file={cnf}", "--single-transaction",
-                 "--no-tablespaces", "--skip-events", "--skip-triggers",
-                 "--hex-blob", db.CONFIG["name"]],
+                ["mysqldump", f"--defaults-extra-file={cnf}", *DUMP_FLAGS,
+                 db.CONFIG["name"]],
                 stdout=f, check=True)
         counts = row_counts(cnf)
+    bad = ddl_lines(tmp[SQL].read_text(errors="replace"))
+    if bad:
+        for t in tmp.values():
+            t.unlink(missing_ok=True)
+        print(f"REFUSED: the dump carries statements a reset could not run: {bad[:3]}")
+        return 5
 
     root = attachment.root()
     with os.fdopen(_private_write(tmp[ZIP]), "wb") as f:
@@ -230,6 +269,7 @@ def save() -> int:
         "git_head": _git_head(),
         "attachment_root": str(root),
         "row_counts": counts,
+        "tables": sorted(counts),
         "sha256": {SQL: _sha(tmp[SQL]), ZIP: _sha(tmp[ZIP])},
     }
     with os.fdopen(_private_write(tmp[MANIFEST]), "w") as f:
@@ -263,14 +303,29 @@ def reset() -> int:
         print(f"REFUSED: {why}. Nothing changed.")
         return 4
     try:
+        dump = (d / SQL).read_text()
+        bad = ddl_lines(dump)
+        if bad:
+            print(f"REFUSED: the snapshot carries statements a reset will not run "
+                  f"({bad[:3]}). Nothing changed.")
+            return 5
         with _Creds() as cnf:
-            drop = _tables(cnf)
-            if drop:
-                _mysql(cnf, "SET FOREIGN_KEY_CHECKS=0; "
-                       + " ".join(f"DROP TABLE `{t}`;" for t in drop))
-            with open(d / SQL, "rb") as f:
-                subprocess.run(["mysql", f"--defaults-extra-file={cnf}",
-                                db.CONFIG["name"]], stdin=f, check=True)
+            now = _tables(cnf)
+            missing = sorted(set(manifest.get("tables") or manifest["row_counts"])
+                             - set(now))
+            if missing:
+                print(f"REFUSED: the database has no table for {missing}; start the "
+                      f"app once so it creates them, then stop it and retry. "
+                      f"Nothing changed.")
+                return 7
+            r = subprocess.run(["mysql", f"--defaults-extra-file={cnf}",
+                                db.CONFIG["name"]],
+                               input=restore_script(now, dump), text=True,
+                               capture_output=True)
+            if r.returncode != 0:
+                print("REFUSED: the restore failed and was rolled back; nothing "
+                      f"changed. mysql said: {r.stderr.strip()[:300]}")
+                return 8
             counts = row_counts(cnf)
 
         root = attachment.root()
@@ -289,7 +344,8 @@ def reset() -> int:
         if lock is not None:
             lock.close()
 
-    want = manifest["row_counts"]
+    # A table the snapshot does not know (added since) was emptied: 0 rows.
+    want = {t: manifest["row_counts"].get(t, 0) for t in counts}
     if counts != want:
         diff = sorted(set(want) | set(counts))
         print("RESET DONE BUT ROW COUNTS DIFFER FROM THE MANIFEST:")

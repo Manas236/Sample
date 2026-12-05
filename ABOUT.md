@@ -2200,8 +2200,13 @@ gate). No user, role or permission is created or granted anywhere in it.
   only. A mysqldump, an attachments zip and a manifest in `DEMO_SNAPSHOT_DIR`
   (default `~/qms-demo-snapshots`, refused inside the checkout), 0700/0600.
   `reset` refuses with no snapshot or a sha256 mismatch, and while the app holds
-  its single-worker lock; it drops every table, loads the dump, replaces the
-  attachment store and checks row counts against the manifest.
+  its single-worker lock. The dump is **rows only**, because the demo DB user
+  holds SELECT, INSERT, UPDATE, DELETE and CREATE and nothing else (no DROP,
+  ALTER or LOCK TABLES; a first version that dropped tables was refused by
+  MySQL before it changed anything). So `reset` is ONE transaction (DELETE every
+  row of every table, INSERT the snapshot, COMMIT; any error rolls back), then
+  it replaces the attachment store and checks row counts against the manifest.
+  A snapshot table the database lacks is refused before anything changes.
 - **Tests**: `tests/test_quick_login.py`, `tests/test_demo_snapshot.py`.
 
 ---
