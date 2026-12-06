@@ -2165,6 +2165,18 @@ no Phase 3 item's state changed.
 
 ### 2q. `quicklogin.py`: one-click role login for a demo box (5 December 2026)
 
+**6 December 2026: the cards are on `/login` itself.** Whenever
+`DEMO_QUICK_LOGIN` is on, the ordinary sign-in page draws one card per offered
+role under the username/password form ("Or explore as a role"); each card is a
+POST to `POST /login/role` (`quicklogin.login_role`, PUBLIC, POST only, plain
+404 when the flag is off or the role is not offered). **No token is needed for
+these.** auth.py may not import quicklogin.py, so the renderer is registered
+into `auth._LOGIN_EXTRAS` by `auth.register_login_extra()` at import; it
+returns `""` when off, so `/login` is byte-identical with the flag off. "Switch
+role" (`/demo/switch`) now redirects to `/login` and needs only the flag, not
+the token; picking another card replaces the session. The token picker below
+still works when a token is configured.
+
 A picker at `GET /demo/<token>` with one card per role; a card is a POST to
 the same URL that signs the visitor in as **that role's existing demo user**
 through `auth.login_user()`, the call `/login` makes after the password
@@ -12174,6 +12186,9 @@ B7. **A draft PO carries no total, and that is deliberate.** Its rates are blank
     remark).
 
 54. 🟡 **One-click demo login is a shared door** (5 December 2026, §2q).
+    Since 6 December 2026 the door is `/login` itself: with `DEMO_QUICK_LOGIN`
+    on, ANYBODY who reaches the sign-in page can pick a role, no token, and
+    nginx's `/demo/` rate limit does not cover `POST /login/role`.
     Anybody holding the `/demo/<token>` link is signed in, and every visitor
     shares the same demo accounts. What a picker session may do is exactly what
     the role may do, bar user/role management and the password: a Director

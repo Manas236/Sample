@@ -726,6 +726,10 @@ ROUTE_PERMISSIONS = {
     # AND the URL carries the DEMO_LOGIN_TOKEN, and it signs in only through
     # login_user() as an existing user, so no permission is skipped.
     "quicklogin.picker":          PUBLIC,
+    # The same sign-in from the role cards on /login (6 December 2026): POST
+    # only, a plain 404 unless DEMO_QUICK_LOGIN is on, no token. It signs in
+    # only through login_user() as an existing single-role demo user.
+    "quicklogin.login_role":      PUBLIC,
     # Flask registers this whether or not a /static folder exists. This app has
     # none — every asset is a base64 data URI (ABOUT.md §1) — so the rule
     # resolves to a 404, and gating it would only turn that 404 into a redirect.
@@ -1790,6 +1794,19 @@ def is_quick_session() -> bool:
     return has_request_context() and bool(session.get(QUICK_LOGIN_KEY))
 
 
+# 6 December 2026: the role cards are drawn on /login itself. `quicklogin.py`
+# registers the renderer here at import, because auth.py may not import it
+# (it prints). A renderer returns "" when the demo login is off, so with
+# DEMO_QUICK_LOGIN off /login is byte-identical to what it was.
+_LOGIN_EXTRAS: list = []
+
+
+def register_login_extra(fn) -> None:
+    """Add a callable whose HTML is appended under the /login form."""
+    if fn not in _LOGIN_EXTRAS:
+        _LOGIN_EXTRAS.append(fn)
+
+
 # =============================================================================
 # THE REFUSAL LOG
 # =============================================================================
@@ -2359,6 +2376,7 @@ def login():
              autocomplete="current-password" required/>
       <button class="auth-btn" type="submit">Sign in</button>
     </form>"""
+    body += "".join(fn() for fn in _LOGIN_EXTRAS)
 
     contact = ""
     if B.has(B.COMPANY_PHONE, B.COMPANY_EMAIL):

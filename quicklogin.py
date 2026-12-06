@@ -2,6 +2,10 @@
 quicklogin.py — one-click role login for a demo box (5 December 2026)
 =====================================================================
 
+6 December 2026: the same cards are drawn on ``/login`` itself (under the
+password form) whenever ``DEMO_QUICK_LOGIN`` is on, posting to
+``POST /login/role``; no token is needed for those. See the bottom of this file.
+
 A page at ``GET /demo/<token>`` with one card per role. Clicking a card signs
 the visitor in as **that role's existing demo user**, through
 ``auth.login_user()`` — the same call /login makes after checking a password —
@@ -224,11 +228,82 @@ def picker(token: str):
 
 @quicklogin_bp.route("/demo/switch")
 def switch():
-    """'Switch role' from the nav: back to the picker, for a picker session only.
+    """'Switch role' from the nav: back to /login, for a picker session only.
 
-    The nav links here rather than to the picker itself so the token never
-    appears in a page's HTML.
+    6 December 2026: the role cards live on /login, so that is where switching
+    goes; the token is no longer needed for it. A GET does not end the session
+    (a prefetcher would): picking another card replaces it.
     """
-    if not enabled() or not auth.is_quick_session():
+    if not auth.quick_login_on() or not auth.is_quick_session():
         return _not_found()
-    return _private(redirect(url_for("quicklogin.picker", token=configured_token())))
+    return _private(redirect(url_for("auth.login")))
+
+
+# ── role cards on /login (6 December 2026) ───────────────────────────────────
+# The cards sit under the ordinary username/password form whenever
+# DEMO_QUICK_LOGIN is on. No token: the demo box is driven by one person in
+# front of a prospect, and a secret URL was one more thing to get wrong there.
+# Same sign-in as the picker (login_user() as the role's existing demo user,
+# QUICK_LOGIN_KEY set), so every restriction in auth.py applies unchanged.
+
+LOGIN_CARD_STYLES = """
+<style>
+  .ql-or { display: flex; align-items: center; gap: .6rem; margin: 1.25rem 0 .75rem;
+           color: #8b93a1; font-size: .75rem; text-transform: uppercase;
+           letter-spacing: .05em; }
+  .ql-or::before, .ql-or::after { content: ""; flex: 1; border-top: 1px solid #e5e7eb; }
+  .ql-list { display: grid; gap: .5rem; }
+  .ql-list form { margin: 0; }
+  .ql-pick { display: block; width: 100%; text-align: left; background: #fff;
+             border: 1px solid #e5e7eb; border-radius: 8px; padding: .6rem .8rem;
+             cursor: pointer; font: inherit; color: inherit;
+             transition: border-color .15s, box-shadow .15s; }
+  .ql-pick:hover, .ql-pick:focus { border-color: #2563EB;
+             box-shadow: 0 2px 8px rgba(0,0,0,.08); outline: none; }
+  .ql-pick b { display: block; font-size: .92rem; }
+  .ql-pick span { display: block; font-size: .76rem; color: #6b7280; line-height: 1.3;
+                  margin-top: .15rem; }
+</style>
+"""
+
+
+def login_cards_html() -> str:
+    """The role cards for /login, or "" when the demo login is off or empty."""
+    if not auth.quick_login_on():
+        return ""
+    pairs = offered()
+    if not pairs:
+        return ""
+    action = P.esc(url_for("quicklogin.login_role"))
+    cards = []
+    for role, _user in pairs:
+        rid = role.get("id", "")
+        line = ROLE_LINES.get(rid) or (
+            f"{len(role.get('permissions') or [])} permissions.")
+        cards.append(
+            f'<form method="post" action="{action}">'
+            f'<input type="hidden" name="role_id" value="{P.esc(rid)}"/>'
+            f'<button class="ql-pick" type="submit">'
+            f'<b>{P.esc(role.get("name") or rid)}</b>'
+            f'<span>{P.esc(line)}</span>'
+            f'</button></form>')
+    return (f"{LOGIN_CARD_STYLES}"
+            f'<div class="ql-or">Or explore as a role</div>'
+            f'<div class="ql-list">{"".join(cards)}</div>')
+
+
+auth.register_login_extra(login_cards_html)
+
+
+@quicklogin_bp.route("/login/role", methods=["POST"])
+def login_role():
+    """A role card on /login: sign in as that role's demo user."""
+    if not auth.quick_login_on():
+        return _not_found()
+    rid = (request.form.get("role_id") or "").strip()
+    match = next(((r, u) for r, u in offered() if r.get("id") == rid), None)
+    if match is None:
+        return _not_found()
+    auth.login_user(match[1])
+    session[auth.QUICK_LOGIN_KEY] = True
+    return _private(redirect(url_for("dashboard.index")))

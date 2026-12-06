@@ -199,7 +199,8 @@ def test_the_chip_says_demo_session_and_switch_role_goes_back(anon_client,
     assert "Demo session" in html and 'href="/demo/switch"' in html
     assert TOKEN not in html
     r = anon_client.get("/demo/switch")
-    assert r.status_code == 302 and r.headers["Location"].endswith(f"/demo/{TOKEN}")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/login")
+    assert TOKEN not in r.headers["Location"]
 
 
 def test_picking_again_switches_role(anon_client, demo_users, on):
@@ -291,3 +292,105 @@ def test_the_picker_escapes_a_role_name_and_prints_no_raw_entity(anon_client,
     assert "<script>x</script>" not in html
     assert "&lt;script&gt;x&lt;/script&gt; &amp; &quot;HR&quot;" in html
     assert "&amp;mdash;" not in html and "&amp;amp;" not in html
+
+
+# ── role cards on /login (6 December 2026) ──────────────────────────────────
+
+@pytest.fixture()
+def on_no_token(monkeypatch):
+    monkeypatch.setenv("DEMO_QUICK_LOGIN", "true")
+    monkeypatch.delenv("DEMO_LOGIN_TOKEN", raising=False)
+    monkeypatch.delenv("DEMO_QUICK_LOGIN_ROLES", raising=False)
+
+
+def _card(client, rid):
+    return client.post("/login/role", data={"role_id": rid})
+
+
+def test_login_shows_no_cards_when_off(anon_client, demo_users, monkeypatch):
+    monkeypatch.delenv("DEMO_QUICK_LOGIN", raising=False)
+    html = _text(anon_client.get("/login"))
+    assert "ql-pick" not in html and "/login/role" not in html
+    assert _card(anon_client, "role-hr").status_code == 404
+    with anon_client.session_transaction() as s:
+        assert auth.SESSION_KEY not in s
+
+
+def test_login_page_is_unchanged_when_off(anon_client, demo_users, monkeypatch):
+    """Off, the extra renderer adds nothing: same page as with no renderer."""
+    monkeypatch.delenv("DEMO_QUICK_LOGIN", raising=False)
+    with_hook = _text(anon_client.get("/login"))
+    monkeypatch.setattr(auth, "_LOGIN_EXTRAS", [])
+    without = _text(anon_client.get("/login"))
+    assert with_hook == without
+
+
+def test_login_shows_every_role_but_the_owner_without_a_token(anon_client,
+                                                              demo_users,
+                                                              on_no_token):
+    html = _text(anon_client.get("/login"))
+    assert 'name="password"' in html            # the password form is still there
+    assert 'action="/login/role"' in html
+    for rid in ROLES:
+        assert f'value="{rid}"' in html
+        assert quicklogin.ROLE_LINES[rid] in html
+    assert 'value="role-owner"' not in html
+    assert "—" not in html and "&mdash;" not in html
+    # The token picker stays off without a token.
+    assert anon_client.get("/demo/").status_code == 404
+
+
+@pytest.mark.parametrize("rid", ROLES)
+def test_a_login_card_signs_in_as_that_roles_demo_user(anon_client, demo_users,
+                                                       on_no_token, rid):
+    r = _card(anon_client, rid)
+    assert r.status_code == 302 and r.headers["Location"].endswith("/")
+    with anon_client.session_transaction() as s:
+        assert s[auth.SESSION_KEY] == demo_users[rid]["id"]
+        assert s[auth.QUICK_LOGIN_KEY] is True
+    assert anon_client.get("/users").status_code == 403
+
+
+def test_a_login_card_refuses_the_owner_and_unknown_roles(anon_client,
+                                                          demo_users,
+                                                          on_no_token):
+    for rid in ("role-owner", "role-nope", ""):
+        assert _card(anon_client, rid).status_code == 404
+    with anon_client.session_transaction() as s:
+        assert auth.SESSION_KEY not in s
+
+
+def test_login_role_is_post_only(anon_client, demo_users, on_no_token):
+    assert anon_client.get("/login/role").status_code != 200
+    with anon_client.session_transaction() as s:
+        assert auth.SESSION_KEY not in s
+
+
+def test_switch_role_from_a_card_session_goes_to_login(anon_client, demo_users,
+                                                       on_no_token):
+    _card(anon_client, "role-hr")
+    html = _text(anon_client.get("/"))
+    assert "Demo session" in html and 'href="/demo/switch"' in html
+    r = anon_client.get("/demo/switch")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/login")
+    page = _text(anon_client.get("/login"))
+    assert 'value="role-accountant"' in page
+    _card(anon_client, "role-accountant")
+    with anon_client.session_transaction() as s:
+        assert s[auth.SESSION_KEY] == demo_users["role-accountant"]["id"]
+
+
+def test_flag_off_ends_a_card_session(anon_client, demo_users, on_no_token,
+                                      monkeypatch):
+    _card(anon_client, "role-director")
+    assert anon_client.get("/").status_code == 200
+    monkeypatch.setenv("DEMO_QUICK_LOGIN", "false")
+    r = anon_client.get("/")
+    assert r.status_code == 302 and "/login" in r.headers["Location"]
+
+
+def test_login_cards_escape_a_role_name(anon_client, demo_users, on_no_token):
+    STORE["roles"]["role-hr"]["name"] = '<script>x</script> & "HR"'
+    html = _text(anon_client.get("/login"))
+    assert "<script>x</script>" not in html
+    assert "&lt;script&gt;x&lt;/script&gt; &amp; &quot;HR&quot;" in html

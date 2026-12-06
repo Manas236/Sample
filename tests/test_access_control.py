@@ -186,10 +186,14 @@ def test_the_public_endpoints_are_the_four_we_meant(anon_client):
     DEMO_QUICK_LOGIN is on (code default OFF) and the URL carries
     DEMO_LOGIN_TOKEN, and signs in only through `auth.login_user()` as an
     existing user (tests/test_quick_login.py).
+
+    6 December 2026: `quicklogin.login_role` (POST /login/role) is the sixth:
+    the same sign-in from the role cards on /login, a plain 404 unless
+    DEMO_QUICK_LOGIN is on.
     """
     public = sorted(e for e, p in auth.ROUTE_PERMISSIONS.items() if p == auth.PUBLIC)
     assert public == ["auth.login", "auth.setup", "landing.index",
-                      "quicklogin.picker", "static"]
+                      "quicklogin.login_role", "quicklogin.picker", "static"]
 
 
 def test_the_login_page_is_actually_reachable_anonymously(anon_client):

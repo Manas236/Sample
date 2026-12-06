@@ -519,7 +519,8 @@ def _user_chip() -> str:
         avatar = f'<span class="nu-avatar">{P.esc(initials)}</span>'
 
     # 5 December 2026 — a session opened from the demo picker (quicklogin.py)
-    # says so, and offers the way back to the picker. INLINE styles for the
+    # says so, and offers the way back to the role cards (on /login since
+    # 6 December 2026). INLINE styles for the
     # reason the photo above gives: an ordinary session's chip, and so every
     # page golden, is byte-identical to what it was.
     demo = ""
