@@ -263,6 +263,15 @@ LOGIN_CARD_STYLES = """
   .ql-pick b { display: block; font-size: .92rem; }
   .ql-pick span { display: block; font-size: .76rem; color: #6b7280; line-height: 1.3;
                   margin-top: .15rem; }
+  /* A laptop: the card widens and the roles sit three to a row; the password
+     form keeps its usual width. Only drawn while the cards are on. */
+  @media (min-width: 800px) {
+    .auth-card { max-width: 760px; }
+    .auth-card > form { max-width: 380px; margin-left: auto; margin-right: auto; }
+    .ql-list { grid-template-columns: repeat(3, 1fr); }
+    .ql-pick { height: 100%; display: flex; flex-direction: column;
+               justify-content: flex-start; }
+  }
 </style>
 """
 
