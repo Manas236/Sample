@@ -40,6 +40,7 @@ from flask import Blueprint, Response, redirect, request, url_for
 import branding as B
 import pipeline as P
 import stockcalc as SC
+import stockviz as V
 import xlsxwrite
 from store import STORE
 from chrome import BASE_STYLES, ICONS, _nav
@@ -235,7 +236,7 @@ def _shell(title: str, body: str) -> str:
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
   <title>{B.page_title(title)}</title>{B.HEAD_ICON}
-  {BASE_STYLES}{QUOTATION_STYLES}{REGISTER_STYLES}{STOCK_STYLES}
+  {BASE_STYLES}{QUOTATION_STYLES}{REGISTER_STYLES}{STOCK_STYLES}{V.VIZ_STYLES}
 </head>
 <body>
 {_nav()}
@@ -298,6 +299,106 @@ def consumed_on(day: str) -> list:
     rev = reversed_ids()
     return [m for m in moves() if m.get("kind") == "consume" and m.get("date") == day
             and m.get("id") not in rev]
+
+
+# =============================================================================
+# CHART DATA — read by the stockviz charts on the Stores pages (7 Dec 2026)
+# =============================================================================
+CHART_DAYS = 30
+
+
+def day_list(end: str, n: int) -> list:
+    """The n dates ending on `end`, oldest first."""
+    e = datetime.date.fromisoformat(end)
+    return [(e - datetime.timedelta(days=n - 1 - i)).isoformat() for i in range(n)]
+
+
+def days_between(d1: str, d2: str, cap: int = 180) -> list:
+    """Every date from d1 to d2 inclusive, keeping the last `cap` of them."""
+    a, b = datetime.date.fromisoformat(d1), datetime.date.fromisoformat(d2)
+    if b < a:
+        return []
+    n = (b - a).days + 1
+    return day_list(d2, min(n, cap))
+
+
+def daily_net(kind: str, days: list, rp: SC.Replay = None, project_id: str = "",
+              item_id: str = "") -> tuple:
+    """({day: value at cost}, {day: quantity}) for one movement kind over `days`,
+    net of reversals: a reversal takes its original's kind back out on its own date."""
+    rp = rp or replay()
+    by_id = {m["id"]: m for m in moves()}
+    want = set(days)
+    val, qty = {d: 0.0 for d in days}, {d: 0.0 for d in days}
+    for m in moves():
+        base, sign = m, 1
+        if m.get("kind") == "reversal":
+            base, sign = by_id.get(m.get("reverses")) or {}, -1
+        if base.get("kind") != kind or m.get("date") not in want:
+            continue
+        if project_id and (base.get("project_id") or "") != project_id:
+            continue
+        if item_id and m.get("item_id") != item_id:
+            continue
+        val[m["date"]] += sign * rp.values.get(m["id"], 0.0)
+        qty[m["date"]] += sign * float(m.get("qty") or 0)
+    return val, qty
+
+
+def _flow_chart(days: list, rp: SC.Replay, project_id: str = "", kinds=("inward", "issue", "consume")) -> str:
+    series = []
+    for k in kinds:
+        val, _q2 = daily_net(k, days, rp, project_id=project_id)
+        series.append((KIND_LABEL[k], V.KIND_COLOUR[k], [val[d] for d in days]))
+    return V.bars_by_day(days, series, tip_fmt=_money,
+                         empty_msg="No material moved in the last %d days." % len(days))
+
+
+def _cover_chart(bals: dict, today: str) -> str:
+    rows = []
+    for it in _sorted_items():
+        q = (bals.get((it["id"], SC.STORE_LOC)) or {}).get("qty", 0.0)
+        cover = days_cover(q, issue_rate(it["id"], today))
+        if cover is None:
+            continue
+        shown = min(cover, 45.0)
+        rows.append({"label": it["name"], "value": shown, "colour": V.cover_colour(cover),
+                     "text": ("45+ days" if cover > 45 else f"{cover:.0f} day{'' if round(cover) == 1 else 's'}"),
+                     "tip": f"{it['name']}: {_q(q)} {it['unit']} in store, about {cover:.0f} days at the current issue rate",
+                     "href": url_for("stock.ledger_report", item=it["id"], loc=SC.STORE_LOC)})
+    rows.sort(key=lambda r: r["value"])
+    return V.hbars(rows[:10], max_value=45, marker=(7, "1 week"),
+                   empty_msg="Nothing has been issued in the last 30 days, so there is no rate to measure cover by.")
+
+
+def _value_split(bals: dict) -> str:
+    store_v = sum(b["value"] for (iid, loc), b in bals.items() if loc == SC.STORE_LOC)
+    by_site = {}
+    for (iid, loc), b in bals.items():
+        if loc != SC.STORE_LOC and b["value"] > SC.EPS:
+            by_site[loc] = by_site.get(loc, 0.0) + b["value"]
+    sites = sorted(by_site.items(), key=lambda kv: -kv[1])
+    palette = ["#2563eb", "#0891b2", "#7c3aed", "#db2777"]
+    parts = [("Main store", "#1f3b63", store_v)]
+    for i, (loc, v) in enumerate(sites[:4]):
+        parts.append((_loc_label(loc), palette[i], v))
+    rest = sum(v for _l, v in sites[4:])
+    if rest > SC.EPS:
+        parts.append(("Other sites", "#94a3b8", rest))
+    total = sum(v for _l, _c, v in parts)
+    return V.donut(parts, V.compact_inr(total), "total stock value")
+
+
+def _top_used_chart(days: list, project_id: str = "") -> str:
+    agg = {}
+    for pid, it, q, v, n in consumption_rows(project_id, days[0], days[-1]):
+        a = agg.setdefault(it.get("id") or it.get("code"), [it, 0.0, 0.0])
+        a[1] += q
+        a[2] += v
+    rows = [{"label": it["name"], "value": v, "colour": V.KIND_COLOUR["consume"],
+             "text": V.compact_inr(v), "tip": f"{it['name']}: {_q(q)} {it['unit']} used, {_money(v)} at cost"}
+            for it, q, v in sorted(agg.values(), key=lambda a: -a[2])[:8] if v > SC.EPS]
+    return V.hbars(rows, empty_msg="Nothing consumed in this period.")
 
 
 # =============================================================================
@@ -517,6 +618,18 @@ def overview():
             f'Open</a></td></tr>')
     all_projects = "".join(
         f'<option value="{_esc(pid)}">{_esc(p.get("name"))}</option>' for pid, p in _sorted_projects())
+    window = day_list(today, CHART_DAYS)
+    charts = ""
+    if items():
+        charts = ('<div class="viz-grid">'
+                  + V.card(f"Material flow, last {CHART_DAYS} days", _flow_chart(window, rp),
+                           note="value at cost per day; hover a bar for the figure", wide=True)
+                  + V.card("Days of cover left", _cover_chart(bals, today),
+                           note="lowest first; red is under a week")
+                  + V.card("Where the stock value sits", _value_split(bals))
+                  + V.card(f"Most used, last {CHART_DAYS} days", _top_used_chart(window),
+                           note="consumption at cost")
+                  + '</div>')
     return _shell("Stores", f"""
   <div class="page-top"><h1>Stores <span>Overview</span></h1></div>
   {_flash()}
@@ -531,6 +644,7 @@ def overview():
     <div class="st-tile"><div class="lbl">Consumed today</div><div class="val">{len(used)}</div>
       <div class="sub">{_money(sum(rp.values.get(m["id"], 0.0) for m in used))} at cost</div></div>
   </div>
+  {charts}
   <div class="reg-card">
     <div class="reg-head"><span class="reg-title">Main store</span>
       <span class="reg-note">Days of cover = stock in store divided by the average daily issue
@@ -1102,6 +1216,41 @@ def _filter_form(base: str, args, kinds=True, item=True, project=True, dates=Tru
       <a href="{export}" class="btn btn-ghost">Export to Excel</a></form></div>"""
 
 
+def _moves_viz(rows: list, rp: SC.Replay, rev: dict) -> str:
+    """Per-type tiles and the daily activity chart over the filtered movements."""
+    if not rows:
+        return ""
+    order = ["inward", "issue", "return", "consume", "reversal"]
+    count = {k: 0 for k in order}
+    value = {k: 0.0 for k in order}
+    for m in rows:
+        k = m.get("kind")
+        if k not in count:
+            continue
+        count[k] += 1
+        if m["id"] not in rev and k != "reversal":
+            value[k] += rp.values.get(m["id"], 0.0)
+    tiles = "".join(
+        f'<div class="viz-kind" style="border-left-color:{V.KIND_COLOUR[k]}">'
+        f'<div class="lbl">{_esc(KIND_LABEL.get(k, k))}</div><div class="val">{count[k]}</div>'
+        f'<div class="sub">{"corrections" if k == "reversal" else _money(value[k]) + " at cost"}</div></div>'
+        for k in order if count[k] or k != "reversal")
+    last = max(m.get("date", "") for m in rows)
+    first = min(m.get("date", "") for m in rows)
+    days = days_between(first, last, cap=60)
+    per = {k: {d: 0 for d in days} for k in order}
+    for m in rows:
+        if m.get("kind") in per and m.get("date") in per[m["kind"]]:
+            per[m["kind"]][m["date"]] += 1
+    series = [(KIND_LABEL.get(k, k), V.KIND_COLOUR[k], [per[k][d] for d in days])
+              for k in order if any(per[k].values())]
+    note = "entries per day by type" + (" (latest 60 days of the range)" if len(days) == 60 else "")
+    chart = V.bars_by_day(days, series, stacked=True, fmt=V.compact_num,
+                          tip_fmt=lambda v: f"{v:.0f} entr{'y' if round(v) == 1 else 'ies'}")
+    return (f'<div class="viz-kinds">{tiles}</div><div class="viz-grid">'
+            + V.card("Daily activity", chart, note=note, wide=True) + '</div>')
+
+
 @stock_bp.route("/moves")
 def list_moves():
     rows = _filter_moves(request.args)
@@ -1143,6 +1292,7 @@ def list_moves():
             f'<td>{_esc(m.get("ref_doc"))}</td>'
             f'<td>{_esc(m.get("created_by_name"))}<span class="reg-sub-line">{_esc(m.get("created_at"))}</span></td>'
             f'<td>{status}</td></tr>')
+    viz = _moves_viz(rows, rp, rev)
     more = (f'<div class="reg-note" style="padding:.6rem 1.1rem;">Showing the latest 1,000 of {len(rows)}. '
             f'Narrow the filter or export to Excel for all.</div>' if len(rows) > 1000 else "")
     return _shell("Stock movements", f"""
@@ -1150,6 +1300,7 @@ def list_moves():
     <a href="{url_for('stock.overview')}" class="btn btn-ghost">&#8592; Stores</a></div>
   {_flash()}{_action_buttons()}
   {_filter_form(url_for('stock.list_moves'), request.args)}
+  {viz}
   <div class="reg-card"><div class="reg-head"><span class="reg-title">{len(rows)} movement{'' if len(rows) == 1 else 's'}</span>
     <span class="reg-note">Entries are never edited or deleted. A mistake is corrected by reversing it.</span></div>
     <div class="reg-scroll"><table class="reg-table"><thead><tr><th>No</th><th>Date</th><th>Type</th>
@@ -1311,6 +1462,7 @@ def ledger_report():
                           round(r["value_in"], 2) or None, round(r["value_out"], 2) or None, round(v, 2),
                           m.get("ref_doc"), m.get("created_by_name")])
         return _xlsx(f"ledger-{it['code']}.xlsx", [("Ledger", sheet)])
+    viz = _ledger_viz(it, loc, shown, opening_q, d1, d2)
     body = "".join(
         f'<tr><td>{_esc(r["move"]["date"])}</td>'
         f'<td class="reg-ref"><a href="{url_for("stock.view_move", id=r["move"]["id"])}">{_esc(r["move"]["no"])}</a></td>'
@@ -1325,6 +1477,7 @@ def ledger_report():
   <div class="page-top"><h1>Item <span>Stock Ledger</span></h1>
     <a href="{url_for('stock.overview')}" class="btn btn-ghost">&#8592; Stores</a></div>
   {filt}
+  {viz}
   <div class="reg-card"><div class="reg-head"><span class="reg-title">{_esc(it['code'])}: {_esc(it['name'])} ({_esc(it['unit'])})</span>
     <span class="reg-note">{_esc(scope)}. Opening balance {_esc(_q(opening_q))} {_esc(it['unit'])}, {_money(opening_v)}.</span></div>
     <div class="reg-scroll"><table class="reg-table"><thead><tr><th>Date</th><th>No</th><th>Type</th><th>Location</th>
@@ -1332,6 +1485,47 @@ def ledger_report():
       <th>Logged by</th></tr></thead>
       <tbody>{body or '<tr><td colspan="9">No movements in this range.</td></tr>'}</tbody></table></div></div>
 """)
+
+
+def _ledger_viz(it: dict, loc: str, shown: list, opening_q: float, d1: str, d2: str) -> str:
+    """The day-by-day picture of one material: closing balance each day, and what
+    came in and went out each day. Days with no movement carry the balance forward."""
+    if not shown:
+        return ""
+    first = d1 or shown[0][0]["move"]["date"]
+    last = d2 or max(shown[-1][0]["move"]["date"], _today())
+    days = days_between(first, last, cap=120)
+    if not days:
+        return ""
+    close, qin, qout = {}, {d: 0.0 for d in days}, {d: 0.0 for d in days}
+    for r, q, _v in shown:
+        d = r["move"]["date"]
+        close[d] = q
+        if d in qin:
+            qin[d] += r["qty_in"]
+            qout[d] += r["qty_out"]
+    # The balance on the first charted day, from everything dated before it.
+    run = opening_q
+    for r, q, _v in shown:
+        if r["move"]["date"] < days[0]:
+            run = q
+    series = []
+    for d in days:
+        run = close.get(d, run)
+        series.append(round(run, 3))
+    unit = it.get("unit") or ""
+    guide = None
+    if loc == SC.STORE_LOC and float(it.get("reorder_level") or 0):
+        guide = (float(it["reorder_level"]), f"reorder level {_q(it['reorder_level'])} {unit}")
+    where = _loc_label(loc) if loc else "all locations"
+    bal = V.line_by_day(days, series, unit=unit, guide=guide)
+    flow = V.bars_by_day(days, [("In", V.KIND_COLOUR["inward"], [qin[d] for d in days]),
+                                ("Out", V.KIND_COLOUR["consume"], [qout[d] for d in days])],
+                         fmt=V.compact_num, tip_fmt=lambda v: f"{_q(v)} {unit}")
+    return ('<div class="viz-grid">'
+            + V.card(f"Balance each day ({unit})", bal, note=f"closing balance, {where}", wide=True)
+            + V.card(f"In and out each day ({unit})", flow, note="quantity", wide=True)
+            + '</div>')
 
 
 def consumption_rows(project_id: str = "", date_from: str = "", date_to: str = "") -> list:
@@ -1538,6 +1732,40 @@ STATUS_CHIP = {"within": '<span class="st-chip st-ok">Within plan</span>',
                "not_in_boq": '<span class="st-chip st-none">Not mapped to the BOQ</span>'}
 
 
+def _project_viz(pid: str, pv: dict) -> str:
+    """Issued and used against plan per material, the daily consumption at this
+    site, and its most used materials."""
+    plan_rows = []
+    for r in pv["rows"]:
+        plan = r["planned"]
+        if not plan:
+            continue
+        it = r["item"]
+        used_pct = r["consumed"] / plan * 100
+        issued_pct = r["issued"] / plan * 100
+        colour = {"over_used": V.RED, "over_issued": V.AMBER}.get(r["status"], V.KIND_COLOUR["consume"])
+        plan_rows.append({
+            "label": it["name"], "value": min(used_pct, 150.0), "colour": colour,
+            "text": f"{used_pct:.0f}% used",
+            "tip": (f"{it['name']}: plan {_q(plan)} {it['unit']}, issued {_q(r['issued'])} "
+                    f"({issued_pct:.0f}%), used {_q(r['consumed'])} ({used_pct:.0f}%), "
+                    f"at site {_q(r['at_site'])}")})
+    plan_rows.sort(key=lambda x: -x["value"])
+    top = max([100.0] + [x["value"] for x in plan_rows])
+    plan_chart = V.hbars(plan_rows[:12], max_value=top, marker=(100, "BOQ plan"),
+                         empty_msg="No BOQ line is mapped to a material yet, so there is no plan to compare against.")
+    window = day_list(_today(), CHART_DAYS)
+    rp = replay()
+    return ('<div class="viz-grid">'
+            + V.card("Used against BOQ plan", plan_chart, note="hover a bar for issued and at-site figures")
+            + V.card(f"Most used here, last {CHART_DAYS} days", _top_used_chart(window, pid),
+                     note="consumption at cost")
+            + V.card(f"Daily movement at this site, last {CHART_DAYS} days",
+                     _flow_chart(window, rp, project_id=pid, kinds=("issue", "consume", "return")),
+                     note="value at cost per day", wide=True)
+            + '</div>')
+
+
 @stock_bp.route("/project/<pid>")
 def project_view(pid: str):
     p = projects().get(pid)
@@ -1568,6 +1796,7 @@ def project_view(pid: str):
                                                   ("return", "Return to store")])
                     if _can(FORM_ENDPOINT[k]))
     over = sum(1 for r in pv["rows"] if r["status"] in ("over_used", "over_issued"))
+    viz = _project_viz(pid, pv)
     return _shell(f"Materials: {p.get('name')}", f"""
   <div class="page-top"><h1>Project <span>Materials</span></h1>
     <a href="{url_for('stock.overview')}" class="btn btn-ghost">&#8592; Stores</a></div>
@@ -1575,6 +1804,7 @@ def project_view(pid: str):
   <p style="font-size:1rem;font-weight:600;margin:-.4rem 0 1rem;">{_esc(p.get('name'))}</p>
   <div class="st-acts">{acts}
     <a class="btn btn-ghost" href="{url_for('stock.consumption_report', project=pid)}">Consumption report</a></div>
+  {viz}
   <div class="reg-card"><div class="reg-head"><span class="reg-title">Planned vs issued vs consumed</span>
     <span class="reg-note">Planned comes from BOQ lines mapped to a material. {over} item{'' if over == 1 else 's'} above plan.</span></div>
     <div class="reg-scroll"><table class="reg-table"><thead><tr><th>Code</th><th>Item</th><th>Unit</th>

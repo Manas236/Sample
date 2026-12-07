@@ -434,8 +434,9 @@ Consequences you must respect when editing:
 | [sheetimport.py](sheetimport.py) | 1397 | **The workbook reader — a LEAF that imports nothing from the app.** Bytes and a filename in, plain dicts out: format by leading bytes, the 5 MB / 50 MB-inflated caps, defusedxml or refuse, `.xlsm` refused, the header and its guessed mapping, the row rules (lines, spec headers, sections, dropped totals, flags) and the totals check. `openpyxl` and `xlrd` are imported **inside functions only** — `photo.py`'s arrangement — so a box without them boots. `tests/test_import_directions.py` holds the leaf and that it is the only module that may name a workbook reader. |
 | [ra.py](ra.py) | 3903 | **Running Account bills.** Claims against a BOQ revision, with the entry form. Carries a tax block per DOMAIN.md §4, computed **per rate slab** off each claim's own `gst_rate` — see §5. Also owns the **receipts arithmetic** — `received_against` / `written_off_against` / `outstanding_of` / `previous_balance` — because `create_ra()` has to snapshot the carried balance at save, which puts it upstream of `receipt.py`. From 4 Oct 2026 `/ra/create` also raises a bill FROM ticked challans (capped at their dispatch) or FROM the measurement (the unbilled remainder), writing `source_dc_ids` / `source_ms_ids` once — §5 `/ra`. |
 | [receipt.py](receipt.py) | 809 | **Payments RECEIVED against an RA bill.** Its own collection; never a list on the bill or the BOQ. Carries the A5 **`write_off`** beside `amount` — §2-A5. Imports `ra.py`; `ra.py` links back with `url_for` only. |
-| [stock.py](stock.py) | 1634 | **Stores: daily material tracking** (5 December 2026, demo branch; new scope outside the scope document). Its own material master, an append-only movement log, live balances per item per location at weighted-average cost, reorder levels, the dashboard panel, BOQ planned vs issued vs consumed through a hand mapping, three reports with Excel export and an inward upload. Owns `stock_items`, `stock_moves` and `boq_item_maps`. Mints six permissions (`stock.*`, group "Stores"). Reads `projects` and `boqs`, writes neither. §2p, §5 `/stock`. |
+| [stock.py](stock.py) | 1879 | **Stores: daily material tracking** (5 December 2026, demo branch; new scope outside the scope document). Its own material master, an append-only movement log, live balances per item per location at weighted-average cost, reorder levels, the dashboard panel, BOQ planned vs issued vs consumed through a hand mapping, three reports with Excel export and an inward upload. Owns `stock_items`, `stock_moves` and `boq_item_maps`. Mints six permissions (`stock.*`, group "Stores"). Reads `projects` and `boqs`, writes neither. §2p, §5 `/stock`. |
 | [stockcalc.py](stockcalc.py) | 199 | **The stock arithmetic, a LEAF** (5 December 2026). Imports nothing. Legs per movement kind, the replay that yields balances and each movement's value at weighted-average cost, the never-below-zero check over the whole dated history, the reorder rule and the net-by-kind sums. `stock.py` is its only caller. |
+| [stockviz.py](stockviz.py) | 342 | **The Stores charts, a LEAF** (7 December 2026, demo branch). Imports nothing from the app. Inline SVG only (no script, no library, no /static): bars by day (grouped or stacked), horizontal bars with a guide line, a donut and a balance line, each mark carrying an SVG `<title>` hover figure; labels escaped inside. `stock.py` is its only caller. §2p. |
 | [xlsxwrite.py](xlsxwrite.py) | 133 | **A plain .xlsx writer on the standard library, a LEAF** (5 December 2026). Exists because only `sheetimport.py` may import a workbook library (`test_only_sheetimport_reads_a_workbook`), and that module is a reader. |
 | [material_seed.py](material_seed.py) | 503 | **Demo branch only.** The Stores demo data for Helios Grid: about thirty materials, two more projects with BOQs, the BOQ line mappings and sixty days of movements ending today. Run only through `tools/seed_demo.py` (fresh seed or top-up). §2p. |
 | [client.py](client.py) | 603 | **Client-wise segregation and party edits.** A ledger grouping BOQs by client, providing total value and outstanding balances across all their RA claims. Includes near-duplicate detection. |
@@ -2160,6 +2161,17 @@ no Phase 3 item's state changed.
   today's consumption by project). The screen goldens moved for the rail
   entry only and were re-baselined with `was` lines; no printed document
   moved.
+- **Charts** (7 December 2026, demo branch): `stockviz.py` draws them, `stock.py`
+  feeds them (`daily_net`, net of reversals like every other figure here).
+  Overview: material flow by day for the last 30 days (received / issued /
+  consumed at cost), days of cover per material (lowest first, red under a
+  week), where the stock value sits (store vs sites), most used materials.
+  Movements: one tile per type and daily entries stacked by type over the
+  filtered set (latest 60 days of the range). Item ledger: closing balance each
+  day (reorder level as a guide on the main store) and quantity in / out per
+  day. Project materials: used against BOQ plan per material, most used here,
+  daily movement at the site. Nothing is stored; an empty store or a filter
+  that matches nothing draws no chart. `tests/test_stock_viz.py`.
 - **Seed** (demo branch): `material_seed.py` through `tools/seed_demo.py`,
   fresh or as a top-up; idempotent; refuses a half-built state.
 
