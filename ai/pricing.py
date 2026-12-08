@@ -16,8 +16,12 @@ On a FREE tier every call is costed at zero.
 import ai.config as C
 
 # model -> (USD per 1M input tokens, USD per 1M output tokens), paid tier.
-# Checked 8 December 2026 against ai.google.dev/gemini-api/docs/pricing.
+# Checked 8 December 2026 against ai.google.dev/gemini-api/docs/pricing and
+# Anthropic's published Haiku 5.5 rates. ⚠ Haiku 5.5 is priced by PROMPT
+# LENGTH: these are the rates for a prompt of up to 100,000 tokens, which every
+# question here is (about 2,000-4,000); above that they are five times higher.
 PRICES = {
+    "claude-haiku-5-5": (0.10, 0.50),
     "gemini-3.1-flash-lite": (0.25, 1.50),
     "fake-small": (0.0, 0.0),
     "fake-strong": (0.0, 0.0),
