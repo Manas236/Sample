@@ -384,8 +384,10 @@ def test_no_page_a_golden_pins_loads_the_register_styles():
     # the pinned `challan.print_dc`. So the check is at ROUTE level, below.
     # `stock` (5 Dec 2026) is a NEW module: it never had another look to lose,
     # and it was built on the register pattern so it matches the two the owner
-    # has seen. No golden pins a Stores page.
-    allowed = {"attendance", "challan", "stock"}
+    # has seen. No golden pins a Stores page. `ask` (the AI assistant, 8 Dec
+    # 2026) is new on the same terms: built on the register pattern from day
+    # one, and no golden pins it.
+    allowed = {"attendance", "challan", "stock", "ask"}
     assert loaders <= allowed, (
         f"{sorted(loaders - allowed)} now load the register "
         f"pattern. The owner has seen two pages; restyling one he has not is "

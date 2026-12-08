@@ -435,6 +435,7 @@ Consequences you must respect when editing:
 | [ra.py](ra.py) | 3903 | **Running Account bills.** Claims against a BOQ revision, with the entry form. Carries a tax block per DOMAIN.md §4, computed **per rate slab** off each claim's own `gst_rate` — see §5. Also owns the **receipts arithmetic** — `received_against` / `written_off_against` / `outstanding_of` / `previous_balance` — because `create_ra()` has to snapshot the carried balance at save, which puts it upstream of `receipt.py`. From 4 Oct 2026 `/ra/create` also raises a bill FROM ticked challans (capped at their dispatch) or FROM the measurement (the unbilled remainder), writing `source_dc_ids` / `source_ms_ids` once — §5 `/ra`. |
 | [receipt.py](receipt.py) | 809 | **Payments RECEIVED against an RA bill.** Its own collection; never a list on the bill or the BOQ. Carries the A5 **`write_off`** beside `amount` — §2-A5. Imports `ra.py`; `ra.py` links back with `url_for` only. |
 | [stock.py](stock.py) | 1879 | **Stores: daily material tracking** (5 December 2026, demo branch; new scope outside the scope document). Its own material master, an append-only movement log, live balances per item per location at weighted-average cost, reorder levels, the dashboard panel, BOQ planned vs issued vs consumed through a hand mapping, three reports with Excel export and an inward upload. Owns `stock_items`, `stock_moves` and `boq_item_maps`. Mints six permissions (`stock.*`, group "Stores"). Reads `projects` and `boqs`, writes neither. §2p, §5 `/stock`. |
+| [ask.py](ask.py) + [ai/](ai/) | 1840 | **The Ask assistant** (8 December 2026): read-only questions about the business data for a Director or the Owner. `ask.py` is only the blueprint (`/ask`, `/ask/log`); `ai/` holds the router, the per-area briefings, the read-only tools, the provider adapter and the grounding check. Writes only `ai_calls`. Off unless `AI_ENABLED`. §2r. |
 | [stockcalc.py](stockcalc.py) | 199 | **The stock arithmetic, a LEAF** (5 December 2026). Imports nothing. Legs per movement kind, the replay that yields balances and each movement's value at weighted-average cost, the never-below-zero check over the whole dated history, the reorder rule and the net-by-kind sums. `stock.py` is its only caller. |
 | [stockviz.py](stockviz.py) | 342 | **The Stores charts, a LEAF** (7 December 2026, demo branch). Imports nothing from the app. Inline SVG only (no script, no library, no /static): bars by day (grouped or stacked), horizontal bars with a guide line, a donut and a balance line, each mark carrying an SVG `<title>` hover figure; labels escaped inside. `stock.py` is its only caller. §2p. |
 | [xlsxwrite.py](xlsxwrite.py) | 133 | **A plain .xlsx writer on the standard library, a LEAF** (5 December 2026). Exists because only `sheetimport.py` may import a workbook library (`test_only_sheetimport_reads_a_workbook`), and that module is a reader. |
@@ -2232,6 +2233,75 @@ gate). No user, role or permission is created or granted anywhere in it.
   it replaces the attachment store and checks row counts against the manifest.
   A snapshot table the database lacks is refused before anything changes.
 - **Tests**: `tests/test_quick_login.py`, `tests/test_demo_snapshot.py`.
+
+### 2r. `ai/` and `ask.py`: the Ask assistant, read-only (8 December 2026)
+
+A Director (or the Owner) types a question at `/ask` ("which RA bills are
+outstanding?", "kis client ka kitna baaki hai?") and gets a short answer read
+from the app's own records. **It changes nothing**: the only collection it
+writes is its own `ai_calls` log. New scope outside the scope document; no
+Phase 3 item's state changed.
+
+**The path of one question** (`ai/agent.py`):
+
+| Step | Where | What |
+|---|---|---|
+| guards | `ai/config.py`, `agent.cap_refusal()` | off unless `AI_ENABLED`; a FREE tier is refused unless `auth.demo_data_on()`; daily question cap and monthly estimated-spend cap, refused before any model call |
+| route | `ai/router.py` | keyword match (English + Hinglish) picks ONE of six areas; generic words ("project", "bill") count half; a tie that includes the last area stays there; a miss or another tie costs one small-model call, told the last area so a real follow-up stays put and "hello" gets the help text |
+| brief | `ai/context/<area>.md` | that area's one-page briefing, and only that one |
+| tools | `ai/ai_tools.py` | 2-4 READ-ONLY tools per area, each a thin wrapper over the app's own functions (`pnl.figures`, `ra.outstanding_of`, `stock.replay`, `attendance.cost_of` ...); at most 3 calls per question |
+| check | `ai/ground.py` | every figure in the answer must appear in a tool result; one rewrite (on `AI_MODEL_STRONG` if set), then the tool rows as a table with "Summary unavailable" |
+| log | `STORE["ai_calls"]` | question, answer, area, tools, grounded, tokens, ESTIMATED cost, latency |
+
+**Why it is shaped for cheap models.** A small model is reliable with one page
+of context and four tools and unreliable with thirty, so the router narrows
+before the model sees anything. **The model never does arithmetic and never
+writes SQL**: Python computes every rupee (each tool also returns a `headline`
+sentence built in Python), the model picks a tool and phrases the answer, and
+the grounding check catches the sum it did in its head anyway.
+
+**Providers** (`ai/providers.py`, one entry point `ask_model()`): `gemini`,
+`anthropic`, `openrouter` (OpenAI-compatible) and `fake` (offline,
+deterministic, for the suite and `tools/ai_eval.py`). Plain `urllib`, no new
+dependency. Every call goes through `_open()`, which the tests replace with a
+refusal. A 429 is reported "busy" and never worked around; there is no key
+rotation. Gemini's function-call turn is replayed verbatim because newer models
+attach a `thoughtSignature` that must come back.
+
+**Access.** Two permissions minted, group "Assistant": `ai.ask` (Director;
+Owner) for `ask.ask_page`, and `ai.log` (Owner ONLY, in
+`OWNER_ONLY_BY_DESIGN`) for `ask.usage_log`, because the log carries the
+vendor's cost. Each TOOL also checks the screen permission it reads from
+(`ra.view`, `stock.view`, `attendance.view` ...), so the assistant never shows
+a role what its screens would not; a role without `attendance.view` gets a P&L
+whose actual cost excludes labour, and is told so. ⚠ On an EXISTING database
+the new permissions reach no stored role until
+`python tools/reconcile_role_permissions.py --only ai. --write` (§2g).
+
+**`attendance.py` has a second importer**: `ai/ai_tools.py`, inside function
+bodies, taking `cost_of()` and `labour_cost_for_project()` and never a wage of
+its own. `tests/test_attendance.py`'s allowlist names it and now globs `ai/`.
+
+**Shell.** The rail draws "Ask" only while `AI_ENABLED` is on, so every page
+golden is byte-identical with it off. Off, `/ask` answers 200 "switched off"
+(a 404 would make the page disagree with the gate). The conversation is the
+session's list of `ai_calls` ids (not the text: a cookie holds about 4 KB);
+a row is shown only to the user who asked it.
+
+**Settings** (`.env`, read per call): `AI_ENABLED`, `AI_PROVIDER`,
+`AI_MODEL_SMALL`, `AI_MODEL_STRONG`, `AI_TIER`, `GEMINI_API_KEY` /
+`ANTHROPIC_API_KEY` / `OPENROUTER_API_KEY`, `AI_DAILY_CALL_CAP` (100),
+`AI_MONTHLY_USD_CAP` (5). Prices are in `ai/pricing.py` and are estimates; an
+unpriced model is costed at a deliberately high rate.
+
+**Measuring cost**: `python tools/ai_eval.py` builds the Helios Grid demo in
+memory and asks 20 questions as the demo Director; the last line is the
+average cost per question. **Tests**: `tests/test_ai_assistant.py`.
+
+**Not built yet** (the same owner decision, later passes): drafting documents
+(the model would emit JSON, a schema check validates it, the app creates a
+DRAFT only) and AI-assisted Excel/PDF import (the existing importer extracts,
+the model maps only the uncertain columns, the preview stays the human check).
 
 ---
 
@@ -4946,6 +5016,28 @@ STORE["boq_item_maps"][boq_id] = {
 Written only by `/stock/boq/<bid>/map`; never writes the BOQ.
 
 ---
+
+### AI call log  (`ai_calls`, the Ask assistant, 8 December 2026)
+
+```python
+{
+    "id": "uuid", "at": "2026-12-08 11:02:41",
+    "user_id": "...", "user_name": "Kavita Rao",
+    "provider": "gemini", "model": "gemini-3.1-flash-lite",
+    "question": "Which RA bills are still outstanding?",
+    "answer": "...", "fallback_rows": [],      # the table shown when grounding failed twice
+    "domain": "billing", "tools_called": ["outstanding_bills"],
+    "grounded": True,                          # None when no answer was checked
+    "kind": "answer",                          # answer | refused | help | error
+    "error": "", "model_calls": 2,
+    "tokens_in": 2140, "tokens_out": 96,
+    "est_cost_usd": 0.000679, "priced": True,  # False: model missing from ai/pricing.py
+    "latency_ms": 1840,
+}
+```
+
+Its own collection, written by `ai/agent.py` and nothing else; the caps read
+it. Transactional (`tests/test_hardening.py`): nothing seeds it.
 
 ## 4. Persistence — how `db.py` works
 

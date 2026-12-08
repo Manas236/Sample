@@ -286,6 +286,13 @@ def test_the_print_rule_is_stated_once_and_in_one_place():
 # says "somebody looked and this one genuinely should not be on a menu".
 
 UNLINKED_ON_PURPOSE = {
+    # Ask, the AI assistant (8 December 2026). Its rail entry is drawn only
+    # while AI_ENABLED is on (chrome._rail), and the suite runs with it off so
+    # every page golden stays byte-identical. tests/test_ai_assistant.py
+    # switches it on and follows the rail link, then the page's own link to
+    # the Owner's usage log.
+    "ask.ask_page":             "the rail's Ask entry, drawn only while AI_ENABLED is on",
+    "ask.usage_log":            "linked from /ask for a holder of ai.log (the Owner)",
     # One-click demo login (5 December 2026). "Switch role" is drawn in the
     # user chip only for a demo-picker session (chrome._user_chip); for every
     # other session it is a 404. tests/test_quick_login.py follows the link.

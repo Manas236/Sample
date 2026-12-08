@@ -79,6 +79,7 @@ COLLECTIONS = ("products", "quotations", "proformas", "invoices", "purchases", "
                "charges", "employees", "attendance", "attachments",
                "boq_imports", "import_layouts",
                "stock_items", "stock_moves", "boq_item_maps",
+               "ai_calls",
                "addresses", "gst_cache", "settings", "users", "roles")
 
 # The one seed flag left (`_settings_seeded`, the genuine-default charge heads)
@@ -271,6 +272,7 @@ LABELS = {
     "stock_items": "the material master",
     "stock_moves": "stock movements",
     "boq_item_maps": "BOQ line to material mappings",
+    "ai_calls":   "the AI assistant's question log",
     "addresses":  "addresses",
     "gst_cache":  "fetched GSTIN details",
     "settings":   "company settings",

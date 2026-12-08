@@ -55,6 +55,7 @@ from project import project_bp   # Projects: the commercial engagement BOQs
 from projectview import projectview_bp # UI for Project Detail
 from charge import charge_bp             # Employee & Misc Charges Ledger
 from stock import stock_bp               # Stores: material inward, issue, consumption, balances (5 Dec 2026)
+from ask import ask_bp                   # Ask: read-only AI assistant, Director + Owner (8 Dec 2026)
 from employee import employee_bp         # Employee master: details and salary
 from attendance import attendance_bp     # Attendance + site-wise labour cost (C5)
 from approval import approval_bp         # Approval ladder + creator guard (B6/B7)
@@ -183,6 +184,7 @@ app.register_blueprint(project_bp)            # Mounted at /projects — LEAF, m
 app.register_blueprint(projectview_bp)        # Project UI detail page
 app.register_blueprint(charge_bp)             # Mounted at /charge — LEAF, must come after dashboard
 app.register_blueprint(stock_bp)              # Mounted at /stock — Stores (material tracking)
+app.register_blueprint(ask_bp)                # Mounted at /ask — AI assistant, READ-ONLY; off unless AI_ENABLED
 app.register_blueprint(employee_bp)           # Mounted at /employee — LEAF, same rule
 app.register_blueprint(attendance_bp)         # Mounted at /attendance — imports
                                               #   employee_bp's module for the

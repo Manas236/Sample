@@ -804,9 +804,16 @@ def test_only_projectview_imports_the_attendance_module():
     whitelist: a blacklist has to be remembered when somebody adds a module, and
     a second consumer of this module is the thing that has to stay hard.
     """
-    permitted = {"projectview"}          # and nothing else, ever, without a block
+    # ⚠ **8 December 2026: the Ask assistant is the SECOND consumer.**
+    #   `ai/ai_tools.py` answers "labour cost by project" and "who was present"
+    #   by calling `cost_of()` and `labour_cost_for_project()` — this module's
+    #   own answers, never a wage of its own — and only for a role holding
+    #   `attendance.view`, the same wall B4 puts round the screens. The glob
+    #   below now reaches into `ai/` too, so the package cannot be a way round
+    #   this allowlist.
+    permitted = {"projectview", "ai_tools"}   # and nothing else without a block
     offenders = []
-    for path in REPO.glob("*.py"):
+    for path in list(REPO.glob("*.py")) + list(REPO.glob("ai/*.py")):
         if path.name in ("attendance.py", "app.py"):
             continue                      # app.py registers the blueprint
         tree = ast.parse(path.read_text(encoding="utf8"))
@@ -822,8 +829,8 @@ def test_only_projectview_imports_the_attendance_module():
 
     assert set(offenders) <= permitted, (
         f"{sorted(set(offenders) - permitted)} import attendance.py. Exactly "
-        f"one module may — projectview.py, under the FIFTH override block of "
-        f"30 August 2026 — and a labour figure reaching any OTHER module is C6, "
+        f"two modules may — projectview.py, under the FIFTH override block of "
+        f"30 August 2026, and ai/ai_tools.py (8 December 2026) — and a labour figure reaching any OTHER module is C6, "
         f"which is BLOCKED on CC-2's Open question 4.")
     assert set(offenders) == permitted, (
         "projectview.py no longer imports attendance.py. If the Site Labour "

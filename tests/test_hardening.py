@@ -177,12 +177,15 @@ def test_no_page_view_seeds_anything_but_the_genuine_defaults(client):
     # store or was used on a site when none did, and a seeded master or BOQ
     # mapping is a decision about somebody's stock that nobody took. The demo
     # writes them through tools/seed_demo.py, never a page.
+    # `ai_calls` (the Ask assistant, 8 Dec 2026) is transactional: every row is
+    # a question somebody actually asked and what it cost. A seeded row would
+    # be a conversation nobody had and a spend nobody incurred.
     transactional = {"quotations", "proformas", "invoices", "purchases", "purchase_orders",
                      "ra_bills", "receipts", "delivery_challans", "measurements",
                      "projects", "charges", "attachments", "merged_ras",
                      "employees", "attendance", "users",
                      "boq_imports", "import_layouts", "gst_cache",
-                     "stock_items", "stock_moves", "boq_item_maps"}
+                     "stock_items", "stock_moves", "boq_item_maps", "ai_calls"}
     assert seeded | demo_only | transactional == set(db.COLLECTIONS)
     assert not (seeded & demo_only) and not (seeded & transactional) \
         and not (demo_only & transactional)

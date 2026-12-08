@@ -514,6 +514,14 @@ PERMISSIONS = {
     "stock.consume":         ("Log material consumed at a project",       "Stores"),
     "stock.reverse":         ("Correct a stock entry by reversing it",    "Stores"),
 
+    # Ask (8 December 2026) — the read-only AI assistant, ai/. `ai.ask` asks
+    # questions; every answer is read through the tools' own permission checks,
+    # so it never shows a role what that role's screens would not. `ai.log` is
+    # the call log WITH ITS ESTIMATED COST, which is the vendor's margin
+    # information on a client deployment — Owner only, by design.
+    "ai.ask":                ("Ask the AI assistant about the business data", "Assistant"),
+    "ai.log":                ("Read the AI assistant's call log and cost", "Assistant"),
+
     "settings.edit":         ("Edit company identity and bank details",   "Administration"),
     "admin.users":           ("Create, edit and deactivate users",        "Administration"),
     "admin.roles":           ("Define what a role means",                 "Administration"),
@@ -525,7 +533,7 @@ PERMISSIONS = {
 # the stragglers rather than dropping them.
 GROUP_ORDER = ["General", "BOQ chain", "RA billing", "Money in", "Quotation chain",
                "Buy side", "Dispatch", "Stores", "Employee costs", "Projects", "Library",
-               "Administration"]
+               "Assistant", "Administration"]
 
 # The Owner tier (B3) is exactly "holds `admin.roles`" — the right to change
 # what a role *means*, which is the right to grant oneself anything.
@@ -752,6 +760,10 @@ ROUTE_PERMISSIONS = {
     "auth.edit_role":             "admin.roles",
     "auth.access_log":            "admin.access_log",
     "settings.edit_settings":     "settings.edit",
+    # Ask (8 December 2026). The POST on /ask writes only the assistant's own
+    # `ai_calls` log row, never a business record, so `ai.ask` covers both verbs.
+    "ask.ask_page":               "ai.ask",
+    "ask.usage_log":              "ai.log",
     "settings.terms_library":     "settings.edit",
     "settings.client_branding":   "settings.edit",
 
@@ -1178,6 +1190,9 @@ BUILTIN_ROLES = {
             "boq.delete", "quotation.delete", "proforma.delete",
             "purchase.delete", "invoice.cancel",
             "admin.users", "admin.access_log",
+            # Ask (8 December 2026): the Director is who the assistant is for.
+            # `ai.log` is NOT granted — the cost log is the Owner's alone.
+            "ai.ask",
         ])),
     ),
     "operation-head": (
