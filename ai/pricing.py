@@ -22,6 +22,8 @@ import ai.config as C
 # question here is (about 2,000-4,000); above that they are five times higher.
 PRICES = {
     "claude-haiku-5-5": (0.10, 0.50),
+    "claude-sonnet-5-5": (2.00, 10.00),
+    "claude-opus-5-5": (4.00, 20.00),
     "gemini-3.1-flash-lite": (0.25, 1.50),
     "fake-small": (0.0, 0.0),
     "fake-strong": (0.0, 0.0),

@@ -168,3 +168,53 @@ output, AVG COST, is the number to price from.
   `OWNER_ONLY_BY_DESIGN`, so the same reasoned edits apply there.
 - **Set `AI_TIER=paid` on samruddhi-prod.** The free-tier guard refuses
   otherwise, because SF's database is not a demo.
+
+
+---
+
+## Pass 2 (8 December 2026, later): "Set this up with AI" on the BOQ import
+
+The owner's direction changed after pass 1. With SF's office staff gone, the
+Director will mostly ask the AI to CREATE documents from the Excel and
+requirements he shares, not ask questions. The rules he set: Haiku first,
+Sonnet when the app's checks fail, test on real sheets before settling on a
+model, and AI usage billed to the client as a separate monthly add-on.
+
+**Built:**
+- A "Set this up with AI" panel on `/boq/import/<token>`, shown only while
+  `AI_ENABLED` is on. The operator types a line about the job, for example
+  "client Prudent Teqtis, our cost, 15% markup".
+- The model sees only the heading and 12 sample rows. It picks each column's
+  target, decides selling or cost (it takes a markup only if the instructions
+  contain a number) and fills the form's project, client, site, rate basis and
+  notes.
+- The app's own import checks validate the result. If they fail, the request
+  goes once to Sonnet with the problems listed. If that fails too, the app
+  keeps its own guess and says so.
+- The preview re-renders with the suggestion; the operator confirms and the
+  form opens prefilled. **No BOQ is created by the AI**; Create BOQ is still
+  pressed by a person.
+- **Why this is cheap and robust:** the lines themselves are still parsed
+  deterministically by `sheetimport.build()`, so a 500-line sheet costs the
+  same as a 20-line one. The brief for `demo_files/sample_boq.xlsx` is about
+  650 tokens, plus about 450 for the instructions. That is roughly 1,100 in
+  and 200 out per attempt, or about $0.0002 on Haiku and $0.004 on Sonnet
+  (estimates).
+
+**Tests:** 4018 passed, 6 skipped, 0 failed (17 new).
+
+**To compare models on SF's real sheets** (on your machine, a PAID key only;
+the tool refuses a free tier):
+
+    AI_PROVIDER=anthropic AI_TIER=paid ANTHROPIC_API_KEY=... python tools/ai_eval.py --boq Jamnagar.xlsx IronMountain.xlsx WO.xlsx --models claude-haiku-5-5,claude-sonnet-5-5 --instructions "..."
+
+It prints each model's column choices next to the app's own guess, PASS or
+FAIL against the app's checks, and the tokens and cost per sheet.
+
+**Port note for SF:** SF's importer has more targets than Sample's (discount,
+SITC rate basis). `validate()` reads `SI.TARGETS` and the app's own
+problem functions, so it adapts to them. The system prompt's rule about rate
+columns needs one line for SITC.
+
+**Next, in the owner's order:** PO / Product Inquiry, then DC, then
+Quotation / PI / RA, then PDF import.

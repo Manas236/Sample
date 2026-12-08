@@ -764,6 +764,10 @@ ROUTE_PERMISSIONS = {
     # `ai_calls` log row, never a business record, so `ai.ask` covers both verbs.
     "ask.ask_page":               "ai.ask",
     "ask.usage_log":              "ai.log",
+    # "Set this up with AI" on the BOQ import preview. POST only; writes only
+    # the caller's own STAGED import (never a BOQ), and the view also requires
+    # boq.create, the permission the import itself carries.
+    "ask.boq_import_draft":       "ai.ask",
     "settings.terms_library":     "settings.edit",
     "settings.client_branding":   "settings.edit",
 

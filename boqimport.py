@@ -1040,6 +1040,7 @@ def _preview_page(token: str, rec: dict, error: str = "", problems=None) -> str:
       <a href="{url_for('boqimport.upload')}" class="btn btn-ghost">&#8592; Upload a different file</a>
     </div>
   </div>
+  {_ai_panel(token, rec)}
   <form method="POST" action="{act}">
     <div class="imp-card">
       <h2>{P.esc(rec.get("filename"))}</h2>
@@ -1093,6 +1094,42 @@ def _preview_page(token: str, rec: dict, error: str = "", problems=None) -> str:
     </div>
   </form>"""
     return _page("Import BOQ", body)
+
+
+def _ai_panel(token: str, rec: dict) -> str:
+    """
+    "Set this up with AI" (8 December 2026, ai/boq_draft.py). Drawn only while
+    the assistant is switched on and this user may reach its route, so with
+    AI_ENABLED off the preview is byte-identical. A SEPARATE form above the
+    mapping form: forms cannot nest. The route is a `url_for` string; this
+    module never imports the assistant.
+    """
+    from ai import config as AIC
+    if not (AIC.enabled() and auth.can_reach("ask.boq_import_draft")):
+        return ""
+    note = rec.get("ai_note") or {}
+    note_html = ""
+    if note.get("text"):
+        cls = "alert-success" if note.get("ok") else "alert-error"
+        lead = ("AI filled the columns and the form's heading fields. Check them below, "
+                "then confirm." if note.get("ok") else "AI could not set this up.")
+        note_html = (f'<div class="alert {cls}" style="display:block;"><b>{lead}</b> '
+                     f'{P.esc(note.get("text"))}</div>')
+    return f"""
+  <div class="imp-card">
+    <h2>Set this up with AI</h2>
+    {note_html}
+    <form method="POST" action="{url_for('ask.boq_import_draft', token=token)}">
+      <textarea name="instructions" maxlength="1000" rows="2" style="width:100%;"
+        placeholder="e.g. BOQ for the Jamnagar shed, client Prudent Teqtis, rates are our cost with 15% markup">{P.esc(rec.get("ai_instructions") or "")}</textarea>
+      <div class="imp-actions" style="margin-top:.5rem;">
+        <button class="btn btn-ghost" type="submit">Set up with AI</button>
+      </div>
+    </form>
+    <p class="imp-note">AI reads the heading and a few sample rows, picks each column and
+    fills the project, client and site on the form. The lines themselves are still read by
+    the importer. Nothing is saved until you press Create BOQ.</p>
+  </div>"""
 
 
 def _banner(token: str, rec: dict, result: dict, model: dict,
@@ -1256,7 +1293,8 @@ def form(token: str):
 
     # IMPORT_STYLES rides with the banner: /boq/create does not load it, so the
     # banner's own classes were unstyled there until 30 September 2026.
-    html = BQ.create_boq(imported={"boot": model, "prefill": {},
+    # The heading fields "Set up with AI" chose (8 December 2026); {} otherwise.
+    html = BQ.create_boq(imported={"boot": model, "prefill": dict(rec.get("ai_prefill") or {}),
                                    "banner_html": IMPORT_STYLES + _banner(
                                        token, rec, result, model,
                                        unit_mapped="unit" in mapping.values(),

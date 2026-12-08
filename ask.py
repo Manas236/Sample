@@ -5,6 +5,9 @@ like every other (tests/test_page_reachability.py).
 
     /ask        ask.ask_page   ai.ask   Director and Owner. Ask; see this session's answers.
     /ask/log    ask.usage_log  ai.log   OWNER ONLY. Every call: who, what, tokens, estimated cost.
+    POST /ask/boq-import/<token>   ai.ask   "Set this up with AI" on the BOQ import
+                                            preview (ai/boq_draft.py). Writes only the
+                                            caller's OWN staged import; saves no BOQ.
 
 Both are registered in `auth.ROUTE_PERMISSIONS` like every other route.
 
@@ -271,3 +274,40 @@ def usage_log():
       <th>Tokens in / out</th><th>Est. cost</th><th>Time</th><th>Question and answer</th></tr></thead>
     <tbody>{body_rows or '<tr><td colspan="10">No questions yet.</td></tr>'}</tbody></table></div>
   <p class="ask-note">Costs are ESTIMATES from ai/pricing.py. The provider's own bill is the truth.</p>""")
+
+
+# =============================================================================
+# POST /ask/boq-import/<token> — "Set this up with AI" (8 December 2026)
+# =============================================================================
+
+@ask_bp.route("/boq-import/<token>", methods=["POST"])
+def boq_import_draft(token: str):
+    """
+    Fill the import preview's column choices and the BOQ form's heading fields
+    from the operator's instructions. Writes ONLY the staged import the caller
+    owns (`boqimport._own()`); the BOQ is still created by Create BOQ.
+    """
+    import auth
+    import boqimport as BI
+    import ai.boq_draft as BD
+    BI.purge()
+    rec = BI._own(token)
+    grid = BI._grid(rec) if rec is not None else None
+    if grid is None or not auth.has_perm("boq.create"):
+        return BI._not_found()
+    if not C.enabled():
+        return redirect(url_for("boqimport.preview", token=token), code=303)
+    instructions = (request.form.get("instructions") or "").strip()[:BD.MAX_INSTRUCTIONS]
+    mapping = __import__("sheetimport").clean_mapping(grid, rec.get("mapping") or {})
+    out = BD.suggest(grid, mapping, instructions, _user(), demo_data_on=_demo_on())
+    rec["ai_instructions"] = instructions
+    sug = out.get("suggestion")
+    if sug:
+        rec["mapping"] = sug["mapping"]
+        rec["rate_mode"] = sug["rate_mode"]
+        rec["markup"] = sug["markup"]
+        rec["ai_prefill"] = sug["prefill"]
+        rec["ai_note"] = {"ok": True, "text": out.get("answer") or ""}
+    else:
+        rec["ai_note"] = {"ok": False, "text": out.get("answer") or ""}
+    return redirect(url_for("boqimport.preview", token=token), code=303)

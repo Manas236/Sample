@@ -510,3 +510,148 @@ def test_nothing_in_ai_imports_a_document_module_at_module_level():
             else:
                 continue
             assert mods <= allowed, f"{path.name} imports {mods - allowed} at module level"
+
+
+# =============================================================================
+# "SET THIS UP WITH AI" ON THE BOQ IMPORT PREVIEW (ai/boq_draft.py)
+# =============================================================================
+
+import ai.boq_draft as BD
+import boqimport as BI
+import sheetimport as SI
+
+# Columns: A Sr | B Particulars | C Nos | D UOM | E Rate (ambiguous) | F Amt
+SHEET = [["Sr", "Particulars", "Nos", "UOM", "Rate", "Amt"],
+         [1, "MS pipe 100 NB", 120, "Mtr", 850, 102000],
+         [2, "Gate valve 100 NB", 6, "Nos", 7400, 44400],
+         [3, "Sprinkler head 15 mm", 300, "Nos", 210, 63000]]
+
+
+def _grid():
+    wb = SI.from_rows([("BOQ", "visible", SHEET)])
+    return wb["grid"][wb["selected"]]
+
+
+GOOD = {"columns": {"A": "item_no", "B": "description", "C": "qty", "D": "unit",
+                    "E": "supply_rate", "F": "supply_amount"},
+        "rates_are": "selling", "markup_pct": None, "project": "", "client": "",
+        "site_location": "Shed 2", "rate_basis_label": "", "notes": "", "explain": "Plain supply BOQ."}
+
+
+def test_brief_sends_the_heading_and_a_few_rows_never_the_whole_sheet():
+    g = _grid()
+    text = BD.brief(g, SI.guess_mapping(g), "client X")
+    assert "Particulars" in text and "MS pipe 100 NB" in text and "client X" in text
+    big = SHEET[:1] + [[i, f"item {i}", 1, "Nos", 10, 10] for i in range(1, 400)]
+    wb = SI.from_rows([("BOQ", "visible", big)])
+    g2 = wb["grid"][wb["selected"]]
+    assert "item 300" not in BD.brief(g2, SI.guess_mapping(g2), "")
+
+
+def test_a_good_suggestion_validates_into_the_staged_shape():
+    g = _grid()
+    sug, probs = BD.validate(GOOD, g, "")
+    assert probs == []
+    assert sug["mapping"][str(g["cols"][1])] == "description"
+    assert sug["rate_mode"] == "selling" and sug["prefill"] == {"site_location": "Shed 2"}
+
+
+@pytest.mark.parametrize("change, needle", [
+    ({"columns": {"A": "item_no", "B": "description", "D": "unit"}}, "Quantity"),
+    ({"columns": dict(GOOD["columns"], E="price")}, "not an allowed target"),
+    ({"columns": dict(GOOD["columns"], Z="qty")}, "no column Z"),
+    ({"columns": dict(GOOD["columns"], F="qty")}, "Keep one"),
+    ({"rates_are": "cost", "markup_pct": 15}, "never invent a markup"),
+    ({"project": "No Such Project"}, "not in the list"),
+    ({"client": "No Such Client"}, "not in the list"),
+])
+def test_a_bad_suggestion_is_refused_with_a_reason(client, change, needle):
+    _sug, probs = BD.validate(dict(GOOD, **change), _grid(), "")
+    assert any(needle in p for p in probs), probs
+
+
+def test_a_cost_sheet_markup_is_taken_only_from_the_instructions(client):
+    data = dict(GOOD, rates_are="cost", markup_pct=15,
+                columns=dict(GOOD["columns"], E="supply_rate"))
+    sug, probs = BD.validate(data, _grid(), "rates are our cost, 15% markup")
+    assert probs == [] and sug["rate_mode"] == "cost" and sug["markup"] == "15"
+    # A base-rate column is refused on a cost sheet: the app's own rule.
+    data["columns"] = dict(GOOD["columns"], E="supply_base_rate")
+    _sug, probs = BD.validate(data, _grid(), "rates are our cost, 15% markup")
+    assert any("cost sheet" in p for p in probs)
+
+
+def test_an_existing_project_and_client_fill_the_form_fields(client):
+    pid, proj = next(iter(STORE["projects"].items()))
+    company, addr = next(iter(BD._clients().items()))
+    sug, probs = BD.validate(dict(GOOD, project=proj["name"], client=company), _grid(), "")
+    assert probs == []
+    assert sug["prefill"]["project_id"] == pid
+    assert sug["prefill"]["account_name"] == company
+    assert sug["prefill"]["bill_gstin"] == (addr.get("gstin") or "")
+
+
+def test_the_reply_is_parsed_out_of_fences_and_chatter():
+    assert BD.parse('Sure!\n```json\n{"a": 1}\n```') == {"a": 1}
+    assert BD.parse("no json here") is None
+
+
+def test_a_failed_check_escalates_to_the_strong_model_once(client, ai_on, monkeypatch):
+    seen = []
+
+    def run(system, messages, tools, model):
+        seen.append(model)
+        bad = dict(GOOD, columns={"B": "description"})
+        return _text(json.dumps(bad if len(seen) == 1 else GOOD))
+    monkeypatch.setattr(PV, "FAKE_SCRIPT", run)
+    out = BD.suggest(_grid(), {}, "", {"id": "u"})
+    assert seen == ["fake-small", "fake-strong"]
+    assert out["suggestion"] and out["grounded"] is True and out["model_calls"] == 2
+
+
+def test_two_failures_keep_the_apps_own_guess(client, ai_on, monkeypatch):
+    monkeypatch.setattr(PV, "FAKE_SCRIPT", lambda *a: _text("not json"))
+    out = BD.suggest(_grid(), {}, "", {"id": "u"})
+    assert out["suggestion"] is None and out["grounded"] is False
+    assert "own column guess is kept" in out["answer"]
+
+
+def _stage():
+    import conftest
+    wb = SI.from_rows([("BOQ", "visible", SHEET)])
+    tok, _known = BI.stage(wb, "client.xlsx", conftest.ensure_test_user()["id"])
+    return tok
+
+
+def test_the_preview_panel_exists_only_while_ai_is_on(client, monkeypatch):
+    tok = _stage()
+    monkeypatch.delenv("AI_ENABLED", raising=False)
+    assert "Set this up with AI" not in client.get(f"/boq/import/{tok}").get_data(as_text=True)
+    monkeypatch.setenv("AI_ENABLED", "true")
+    assert "Set this up with AI" in client.get(f"/boq/import/{tok}").get_data(as_text=True)
+
+
+def test_set_up_with_ai_fills_the_preview_and_the_form_but_saves_nothing(client, ai_on, monkeypatch):
+    pid, proj = next(iter(STORE["projects"].items()))
+    monkeypatch.setattr(PV, "FAKE_SCRIPT",
+                        lambda *a: _text(json.dumps(dict(GOOD, project=proj["name"]))))
+    tok = _stage()
+    boqs_before = len(STORE["boqs"])
+    r = client.post(f"/ask/boq-import/{tok}", data={"instructions": "fire BOQ for " + proj["name"]})
+    assert r.status_code == 303
+    staged = STORE["boq_imports"][tok]
+    assert staged["ai_prefill"]["project_id"] == pid
+    assert "AI filled the columns" in client.get(f"/boq/import/{tok}").get_data(as_text=True)
+    r = client.post(f"/boq/import/{tok}", data={
+        **{f"map_{k}": v for k, v in staged["mapping"].items()}, "action": "confirm",
+        "rate_mode": "selling"})
+    assert r.status_code == 303
+    form = client.get(f"/boq/import/{tok}/form").get_data(as_text=True)
+    assert f'value="{pid}" selected' in form
+    assert len(STORE["boqs"]) == boqs_before, "nothing is saved until Create BOQ"
+
+
+def test_someone_elses_import_is_not_found(client, ai_on):
+    tok = _stage()
+    _as(client, _user("director"))
+    assert client.post(f"/ask/boq-import/{tok}", data={"instructions": "x"}).status_code == 404

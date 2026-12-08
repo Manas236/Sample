@@ -2298,10 +2298,26 @@ unpriced model is costed at a deliberately high rate.
 memory and asks 20 questions as the demo Director; the last line is the
 average cost per question. **Tests**: `tests/test_ai_assistant.py`.
 
-**Not built yet** (the same owner decision, later passes): drafting documents
-(the model would emit JSON, a schema check validates it, the app creates a
-DRAFT only) and AI-assisted Excel/PDF import (the existing importer extracts,
-the model maps only the uncertain columns, the preview stays the human check).
+**"Set this up with AI" on the BOQ import preview** (`ai/boq_draft.py`,
+`POST /ask/boq-import/<token>` = `ask.boq_import_draft` under `ai.ask`, plus
+`boq.create` checked in the view). The operator types a line about the job;
+the model gets the heading row and 12 sample rows (never the whole sheet; about
+1,100 tokens in whatever the sheet's length) and returns JSON: a target per
+column, selling or cost (a markup only if the instructions contain a number),
+and the form's heading fields (project and client by EXACT existing name;
+client fills contact, city, state and GSTIN from the address book). Checked by
+the app's own `sheetimport.mapping_problems()` and `boqimport.mode_problems()`;
+a failure goes once to `AI_MODEL_STRONG` (Sonnet on anthropic) told the
+problems, and a second failure keeps the app's own guess. The suggestion is
+written onto the caller's OWN staged import (`ai_prefill`, `ai_note`,
+`ai_instructions`); the preview re-renders, the operator confirms, and
+`boqimport.form()` passes `ai_prefill` as `create_boq()`'s prefill. **No BOQ is
+created by any of it.** The panel is drawn only while `AI_ENABLED` is on, so the
+preview is byte-identical with it off. `tools/ai_eval.py --boq <files>
+--models a,b` compares models on real sheets (refused on a free tier).
+
+**Not built yet**: AI drafting for PO / Product Inquiry, DC and Quotation / PI /
+RA (owner's order, 8 December 2026), and PDF import.
 
 ---
 

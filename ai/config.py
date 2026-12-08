@@ -11,8 +11,10 @@ Read on every call rather than once at import, so a test sets a value with
                         /ask says the assistant is switched off.
     AI_PROVIDER         gemini | anthropic | openrouter | fake
     AI_MODEL_SMALL      the model used for routing and ordinary answers
-    AI_MODEL_STRONG     used ONLY for the one retry after a grounding failure;
-                        blank means the small model retries
+    AI_MODEL_STRONG     used ONLY when the small model's answer fails a check
+                        (grounding, or a draft that does not validate);
+                        blank means the provider's default (Sonnet on
+                        anthropic) or else the small model
     AI_TIER             free | paid (default paid). See `free_tier_refusal()`.
     GEMINI_API_KEY / ANTHROPIC_API_KEY / OPENROUTER_API_KEY
     AI_DAILY_CALL_CAP   questions per day, all users together (default 100)
@@ -28,6 +30,10 @@ KEY_VARS = {"gemini": "GEMINI_API_KEY", "anthropic": "ANTHROPIC_API_KEY",
 
 DEFAULT_MODELS = {"gemini": "gemini-3.1-flash-lite", "anthropic": "claude-haiku-5-5",
                   "openrouter": "", "fake": "fake-small"}
+
+# The escalation model, used only when the small model's answer fails the
+# app's own checks (8 December 2026: Haiku first, Sonnet when it fails).
+DEFAULT_STRONG = {"anthropic": "claude-sonnet-5-5", "fake": "fake-strong"}
 
 
 def _get(name: str, default: str = "") -> str:
@@ -62,7 +68,7 @@ def model_small() -> str:
 
 
 def model_strong() -> str:
-    return _get("AI_MODEL_STRONG") or model_small()
+    return _get("AI_MODEL_STRONG") or DEFAULT_STRONG.get(provider(), "") or model_small()
 
 
 def tier() -> str:
